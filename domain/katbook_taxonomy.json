@@ -1,0 +1,344 @@
+{
+  "subjects": [
+    {
+      "id": "MATH",
+      "name": "Mathematics",
+      "chapters": [
+        {
+          "id": "MATH-NUM",
+          "name": "Number Systems",
+          "topics": ["Natural Numbers", "Integers", "Rational Numbers", "Irrational Numbers", "Real Numbers", "Complex Numbers", "Prime Factorization", "HCF and LCM", "Number Bases"]
+        },
+        {
+          "id": "MATH-ALG",
+          "name": "Algebra",
+          "topics": ["Linear Equations", "Quadratic Equations", "Completing the Square", "Factoring Polynomials", "Simultaneous Equations", "Inequalities", "Sequences and Series", "Matrices and Determinants", "Binomial Theorem"]
+        },
+        {
+          "id": "MATH-GEOM",
+          "name": "Geometry",
+          "topics": ["Lines and Angles", "Triangles", "Congruence and Similarity", "Circles", "Quadrilaterals", "Coordinate Geometry", "Euclidean Proofs", "Transformations", "3D Geometry"]
+        },
+        {
+          "id": "MATH-TRIG",
+          "name": "Trigonometry",
+          "topics": ["Trigonometric Ratios", "Sine and Cosine Rule", "Trigonometric Identities", "Inverse Trigonometric Functions", "Graphs of Trigonometric Functions", "Applications of Trigonometry"]
+        },
+        {
+          "id": "MATH-CALC",
+          "name": "Calculus",
+          "topics": ["Limits and Continuity", "Differentiation", "Rules of Differentiation", "Applications of Derivatives", "Integration", "Definite Integrals", "Applications of Integration", "Differential Equations"]
+        },
+        {
+          "id": "MATH-STAT",
+          "name": "Statistics and Probability",
+          "topics": ["Data Collection and Representation", "Measures of Central Tendency", "Measures of Dispersion", "Probability", "Permutations and Combinations", "Binomial Distribution", "Normal Distribution", "Hypothesis Testing"]
+        },
+        {
+          "id": "MATH-SETS",
+          "name": "Sets and Logic",
+          "topics": ["Set Operations", "Venn Diagrams", "Propositional Logic", "Boolean Algebra", "Functions and Relations"]
+        }
+      ]
+    },
+    {
+      "id": "PHYS",
+      "name": "Physics",
+      "chapters": [
+        {
+          "id": "PHYS-MECH",
+          "name": "Mechanics",
+          "topics": ["Scalars and Vectors", "Kinematics", "Newton's Laws of Motion", "Friction", "Work Energy and Power", "Conservation of Energy", "Momentum and Collisions", "Circular Motion", "Gravitation"]
+        },
+        {
+          "id": "PHYS-THERMO",
+          "name": "Thermodynamics",
+          "topics": ["Temperature and Heat", "Heat Transfer", "Gas Laws", "Kinetic Theory of Gases", "Laws of Thermodynamics", "Entropy", "Heat Engines"]
+        },
+        {
+          "id": "PHYS-WAVES",
+          "name": "Waves and Sound",
+          "topics": ["Wave Properties", "Sound Waves", "Resonance", "Doppler Effect", "Light Waves", "Reflection and Refraction", "Interference and Diffraction", "Electromagnetic Spectrum"]
+        },
+        {
+          "id": "PHYS-ELEC",
+          "name": "Electricity and Magnetism",
+          "topics": ["Electric Charge and Field", "Coulomb's Law", "Electric Potential", "Capacitors", "Electric Current and Resistance", "Ohm's Law", "Kirchhoff's Laws", "Magnetic Fields", "Electromagnetic Induction", "AC Circuits"]
+        },
+        {
+          "id": "PHYS-OPTICS",
+          "name": "Optics",
+          "topics": ["Reflection", "Refraction", "Lenses and Mirrors", "Dispersion", "Optical Instruments", "Laser Principles"]
+        },
+        {
+          "id": "PHYS-MODERN",
+          "name": "Modern Physics",
+          "topics": ["Photoelectric Effect", "Wave-Particle Duality", "Bohr's Atomic Model", "Radioactivity", "Nuclear Fission and Fusion", "Special Relativity", "Quantum Mechanics Basics"]
+        }
+      ]
+    },
+    {
+      "id": "CHEM",
+      "name": "Chemistry",
+      "chapters": [
+        {
+          "id": "CHEM-ATOM",
+          "name": "Atomic Structure",
+          "topics": ["Atomic Models", "Subatomic Particles", "Electronic Configuration", "Periodic Table Trends", "Isotopes", "Quantum Numbers"]
+        },
+        {
+          "id": "CHEM-BOND",
+          "name": "Chemical Bonding",
+          "topics": ["Ionic Bonding", "Covalent Bonding", "Metallic Bonding", "Intermolecular Forces", "VSEPR Theory", "Hybridization", "Molecular Geometry"]
+        },
+        {
+          "id": "CHEM-STOICH",
+          "name": "Stoichiometry",
+          "topics": ["Mole Concept", "Chemical Formulas", "Balancing Equations", "Limiting Reagents", "Percentage Yield", "Empirical and Molecular Formulas"]
+        },
+        {
+          "id": "CHEM-REACT",
+          "name": "Chemical Reactions",
+          "topics": ["Types of Chemical Reactions", "Oxidation and Reduction", "Acids and Bases", "pH and Neutralization", "Titration", "Salt Formation", "Electrolysis"]
+        },
+        {
+          "id": "CHEM-KINET",
+          "name": "Kinetics and Equilibrium",
+          "topics": ["Reaction Rates", "Activation Energy", "Catalysts", "Chemical Equilibrium", "Le Chatelier's Principle", "Equilibrium Constants"]
+        },
+        {
+          "id": "CHEM-THERMO",
+          "name": "Thermochemistry",
+          "topics": ["Enthalpy and Hess's Law", "Entropy and Gibbs Free Energy", "Exothermic and Endothermic Reactions", "Bond Energies"]
+        },
+        {
+          "id": "CHEM-ORGAN",
+          "name": "Organic Chemistry",
+          "topics": ["Hydrocarbons", "Functional Groups", "Isomerism", "Addition and Substitution Reactions", "Polymers", "Biomolecules"]
+        }
+      ]
+    },
+    {
+      "id": "BIO",
+      "name": "Biology",
+      "chapters": [
+        {
+          "id": "BIO-CELL",
+          "name": "Cell Biology",
+          "topics": ["Cell Theory", "Prokaryotic and Eukaryotic Cells", "Cell Organelles", "Cell Membrane Structure", "Osmosis and Diffusion", "Active Transport", "Mitosis", "Meiosis"]
+        },
+        {
+          "id": "BIO-BIOCHEM",
+          "name": "Biochemistry",
+          "topics": ["Carbohydrates", "Lipids", "Proteins and Enzymes", "Nucleic Acids", "ATP and Energy", "Enzyme Kinetics"]
+        },
+        {
+          "id": "BIO-METAB",
+          "name": "Metabolism",
+          "topics": ["Photosynthesis", "Light Reactions", "Calvin Cycle", "Cellular Respiration", "Glycolysis", "Krebs Cycle", "Oxidative Phosphorylation", "Fermentation"]
+        },
+        {
+          "id": "BIO-GENET",
+          "name": "Genetics",
+          "topics": ["DNA Structure and Replication", "RNA and Transcription", "Translation and Protein Synthesis", "Mendelian Genetics", "Non-Mendelian Inheritance", "Mutations", "Gene Expression", "Recombinant DNA Technology"]
+        },
+        {
+          "id": "BIO-EVOL",
+          "name": "Evolution",
+          "topics": ["Natural Selection", "Evidence for Evolution", "Speciation", "Phylogenetics", "Human Evolution", "Hardy-Weinberg Equilibrium"]
+        },
+        {
+          "id": "BIO-ECOL",
+          "name": "Ecology",
+          "topics": ["Ecosystems and Biomes", "Food Chains and Food Webs", "Energy Flow", "Nutrient Cycles", "Population Dynamics", "Biodiversity", "Conservation Biology"]
+        },
+        {
+          "id": "BIO-ANAT",
+          "name": "Human Anatomy and Physiology",
+          "topics": ["Digestive System", "Circulatory System", "Respiratory System", "Nervous System", "Endocrine System", "Immune System", "Reproductive System", "Musculoskeletal System", "Excretory System"]
+        },
+        {
+          "id": "BIO-MICRO",
+          "name": "Microbiology",
+          "topics": ["Bacteria", "Viruses", "Virus Structure and Replication", "Viral Replication Cycle", "Viral Diseases", "Bacterial Diseases", "Antibiotics and Resistance", "Immune Response to Infection", "Vaccines", "Fungi and Protists", "Influenza Virus", "Hemagglutinin and Neuraminidase", "Antigenic Drift and Shift"]
+        },
+        {
+          "id": "BIO-PLANT",
+          "name": "Plant Biology",
+          "topics": ["Plant Structure and Function", "Plant Hormones", "Phototropism and Geotropism", "Transpiration", "Reproduction in Plants"]
+        }
+      ]
+    },
+    {
+      "id": "HIST",
+      "name": "History",
+      "chapters": [
+        {
+          "id": "HIST-ANCT",
+          "name": "Ancient Civilizations",
+          "topics": ["Mesopotamia", "Ancient Egypt", "Ancient Greece", "Roman Empire", "Ancient China", "Ancient India", "Maya and Aztec Civilizations"]
+        },
+        {
+          "id": "HIST-MED",
+          "name": "Medieval History",
+          "topics": ["Feudal System", "The Crusades", "Black Death", "Islamic Golden Age", "Byzantine Empire", "Medieval Europe"]
+        },
+        {
+          "id": "HIST-MOD",
+          "name": "Early Modern History",
+          "topics": ["Renaissance", "Reformation", "Age of Exploration", "Scientific Revolution", "Enlightenment", "Colonialism and Imperialism"]
+        },
+        {
+          "id": "HIST-19C",
+          "name": "19th Century History",
+          "topics": ["French Revolution", "Napoleonic Wars", "Industrial Revolution", "Nationalism", "American Civil War", "Scramble for Africa"]
+        },
+        {
+          "id": "HIST-20C",
+          "name": "20th Century History",
+          "topics": ["World War I", "Russian Revolution", "Great Depression", "World War II", "Holocaust", "Cold War", "Decolonization", "Vietnam War", "Space Race"]
+        },
+        {
+          "id": "HIST-CONT",
+          "name": "Contemporary History",
+          "topics": ["Fall of the Berlin Wall", "Gulf Wars", "Globalization", "9/11 and War on Terror", "Arab Spring", "Climate Change Politics"]
+        }
+      ]
+    },
+    {
+      "id": "GEO",
+      "name": "Geography",
+      "chapters": [
+        {
+          "id": "GEO-PHYS",
+          "name": "Physical Geography",
+          "topics": ["Plate Tectonics", "Earthquakes and Volcanoes", "Rock Cycle", "Weathering and Erosion", "River Systems", "Glaciers", "Coastal Landforms", "Deserts"]
+        },
+        {
+          "id": "GEO-CLIM",
+          "name": "Climate and Weather",
+          "topics": ["Atmospheric Structure", "Weather Systems", "Climate Zones", "Monsoons", "Ocean Currents", "El Nino", "Climate Change"]
+        },
+        {
+          "id": "GEO-ECOSYS",
+          "name": "Ecosystems",
+          "topics": ["Tropical Rainforest", "Savanna", "Desert Ecosystem", "Polar Regions", "Temperate Forests", "Wetlands", "Coral Reefs"]
+        },
+        {
+          "id": "GEO-HUM",
+          "name": "Human Geography",
+          "topics": ["Population Distribution", "Migration", "Urbanization", "Settlement Patterns", "Land Use", "Cultural Geography"]
+        },
+        {
+          "id": "GEO-DEV",
+          "name": "Development and Resources",
+          "topics": ["Economic Development", "Trade", "Natural Resources", "Energy Resources", "Water Resources", "Food Security", "Sustainable Development"]
+        }
+      ]
+    },
+    {
+      "id": "ENG",
+      "name": "English",
+      "chapters": [
+        {
+          "id": "ENG-GRAM",
+          "name": "Grammar and Language",
+          "topics": ["Parts of Speech", "Tenses", "Subject-Verb Agreement", "Clauses and Phrases", "Punctuation", "Active and Passive Voice", "Direct and Indirect Speech"]
+        },
+        {
+          "id": "ENG-COMP",
+          "name": "Writing and Composition",
+          "topics": ["Essay Writing", "Paragraph Structure", "Argumentative Writing", "Descriptive Writing", "Narrative Writing", "Report Writing", "Summary Writing"]
+        },
+        {
+          "id": "ENG-LIT",
+          "name": "Literature",
+          "topics": ["Poetry Analysis", "Short Stories", "Novel Study", "Drama and Plays", "Literary Devices", "Themes and Characters", "Shakespeare"]
+        },
+        {
+          "id": "ENG-LANG",
+          "name": "Language Skills",
+          "topics": ["Reading Comprehension", "Vocabulary", "Idioms and Phrases", "Figures of Speech", "Oral Communication", "Listening Skills"]
+        }
+      ]
+    },
+    {
+      "id": "CS",
+      "name": "Computer Science",
+      "chapters": [
+        {
+          "id": "CS-FOUND",
+          "name": "Foundations",
+          "topics": ["Number Systems and Binary", "Boolean Logic", "Logic Gates", "Computer Architecture", "Operating Systems", "File Systems"]
+        },
+        {
+          "id": "CS-PROG",
+          "name": "Programming",
+          "topics": ["Variables and Data Types", "Control Structures", "Functions and Procedures", "Arrays and Lists", "Object-Oriented Programming", "Recursion", "Error Handling"]
+        },
+        {
+          "id": "CS-DS",
+          "name": "Data Structures",
+          "topics": ["Arrays", "Linked Lists", "Stacks and Queues", "Trees", "Graphs", "Hash Tables", "Heaps"]
+        },
+        {
+          "id": "CS-ALGO",
+          "name": "Algorithms",
+          "topics": ["Sorting Algorithms", "Searching Algorithms", "Time and Space Complexity", "Dynamic Programming", "Greedy Algorithms", "Graph Algorithms"]
+        },
+        {
+          "id": "CS-NET",
+          "name": "Networks and Security",
+          "topics": ["Network Topologies", "OSI Model", "TCP/IP", "Internet Protocols", "Cybersecurity", "Encryption", "Firewalls"]
+        },
+        {
+          "id": "CS-DB",
+          "name": "Databases",
+          "topics": ["Relational Databases", "SQL", "Entity-Relationship Diagrams", "Normalization", "NoSQL Databases", "Transactions"]
+        }
+      ]
+    },
+    {
+      "id": "ECO",
+      "name": "Economics",
+      "chapters": [
+        {
+          "id": "ECO-MICRO",
+          "name": "Microeconomics",
+          "topics": ["Demand and Supply", "Price Elasticity", "Consumer Theory", "Production and Costs", "Market Structures", "Monopoly", "Oligopoly", "Game Theory"]
+        },
+        {
+          "id": "ECO-MACRO",
+          "name": "Macroeconomics",
+          "topics": ["GDP and National Income", "Inflation", "Unemployment", "Fiscal Policy", "Monetary Policy", "Business Cycles", "Economic Growth", "Balance of Payments"]
+        },
+        {
+          "id": "ECO-INTL",
+          "name": "International Economics",
+          "topics": ["Comparative Advantage", "Trade Policy", "Exchange Rates", "Globalization", "Trade Agreements", "Development Economics"]
+        }
+      ]
+    },
+    {
+      "id": "POL",
+      "name": "Political Science",
+      "chapters": [
+        {
+          "id": "POL-THEORY",
+          "name": "Political Theory",
+          "topics": ["Democracy", "Liberalism", "Socialism", "Conservatism", "Marxism", "Nationalism", "Rights and Justice", "Social Contract Theory"]
+        },
+        {
+          "id": "POL-INST",
+          "name": "Political Institutions",
+          "topics": ["Legislature", "Executive", "Judiciary", "Separation of Powers", "Federalism", "Electoral Systems", "Political Parties"]
+        },
+        {
+          "id": "POL-INTL",
+          "name": "International Relations",
+          "topics": ["Sovereignty", "International Organizations", "United Nations", "Diplomacy", "War and Conflict", "Human Rights", "Globalization and Governance"]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+# Katbook-VIP — Kaggle requirements (all open source)
+# Install with: pip install -q -r requirements/kaggle.txt
+# Then: python -m spacy download en_core_web_trf
+
+# ── Base ──────────────────────────────────────────────────────────────────────
+python-dotenv
+pydantic>=2.7
+jinja2
+ffmpeg-python
+noisereduce
+soundfile
+librosa
+
+# ── Audio ─────────────────────────────────────────────────────────────────────
+faster-whisper        # MIT — Whisper large-v3-turbo on GPU
+
+# ── Visual ────────────────────────────────────────────────────────────────────
+open-clip-torch       # MIT — SigLIP scene classification
+timm
+ultralytics           # AGPL-3.0 — YOLOv10 object detection
+paddlepaddle-gpu      # Apache 2.0 — PaddleOCR backend (GPU build)
+paddleocr             # Apache 2.0 — OCR text extraction
+Pillow
+torch
+torchvision
+opencv-python
+
+# ── NLP ───────────────────────────────────────────────────────────────────────
+sentence-transformers  # Apache 2.0 — semantic embeddings
+keybert                # MIT — keyword extraction
+yake                   # MIT — unsupervised keywords
+spacy                  # MIT — NER  (also run: python -m spacy download en_core_web_trf)
+numpy
+scipy
+kneed                  # BSD — elbow detection for segmentation
+
+# ── LLM serving (open source) ─────────────────────────────────────────────────
+openai                 # Apache 2.0 — SDK only, points to local vLLM server
+vllm                   # Apache 2.0 — serves Qwen2.5-7B-AWQ on Kaggle GPU
+
+# ── Storage ───────────────────────────────────────────────────────────────────
+qdrant-client          # Apache 2.0 — local file mode (no server needed on Kaggle)
+# SQLite and redis are NOT needed on Kaggle:
+#   SQLite — built into Python stdlib
+#   Redis  — replaced with in-memory dict (see orchestrator/job_state.py)

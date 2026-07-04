@@ -1,0 +1,53 @@
+version: "3.9"
+services:
+
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: katbook-rmq
+    ports: ["5672:5672", "15672:15672"]
+    environment:
+      RABBITMQ_DEFAULT_USER: katbook
+      RABBITMQ_DEFAULT_PASS: ${RMQ_PASSWORD:-devpassword}
+    volumes: [rmq_data:/var/lib/rabbitmq]
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16
+    container_name: katbook-pg
+    ports: ["5432:5432"]
+    environment:
+      POSTGRES_DB: katbook_vip
+      POSTGRES_USER: katbook
+      POSTGRES_PASSWORD: ${PG_PASSWORD:-devpassword}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
+    restart: unless-stopped
+
+  qdrant:
+    image: qdrant/qdrant:v1.9.0
+    container_name: katbook-qdrant
+    ports: ["6333:6333"]
+    volumes: [qdrant_data:/qdrant/storage]
+    restart: unless-stopped
+
+  elasticsearch:
+    image: elasticsearch:8.13.0
+    container_name: katbook-es
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms256m -Xmx768m
+    ports: ["9200:9200"]
+    volumes: [es_data:/usr/share/elasticsearch/data]
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: katbook-redis
+    ports: ["6379:6379"]
+    command: redis-server --save 60 1 --appendonly yes
+    volumes: [redis_data:/data]
+    restart: unless-stopped
+
+volumes: {rmq_data: {}, pg_data: {}, qdrant_data: {}, es_data: {}, redis_data: {}}

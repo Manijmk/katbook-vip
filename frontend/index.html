@@ -1,0 +1,1074 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KatBook VIP — Video Intelligence Platform</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #09090f;
+  --surface: #111118;
+  --surface2: #1a1a26;
+  --border: #2a2a3a;
+  --accent: #00e5ff;
+  --accent2: #7c3aed;
+  --accent3: #f59e0b;
+  --text: #e8e8f0;
+  --muted: #6b6b85;
+  --success: #10b981;
+  --error: #ef4444;
+}
+
+body {
+  font-family: 'DM Mono', monospace;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.orb {
+  position: fixed; border-radius: 50%;
+  filter: blur(120px); opacity: 0.12;
+  pointer-events: none; z-index: 0;
+}
+.orb1 { width:600px;height:600px;background:var(--accent2);top:-200px;left:-200px; }
+.orb2 { width:400px;height:400px;background:var(--accent);bottom:-100px;right:-100px; }
+
+.container {
+  position: relative; z-index: 1;
+  max-width: 960px; margin: 0 auto;
+  padding: 40px 24px 80px;
+}
+
+/* Header */
+.header {
+  display: flex; align-items: center;
+  justify-content: space-between; margin-bottom: 40px;
+}
+.logo { font-family:'Syne',sans-serif; font-size:22px; font-weight:800; letter-spacing:-0.5px; }
+.logo .vip { color:var(--accent); }
+.logo .sub { color:var(--muted); font-size:13px; font-weight:400; margin-left:6px; }
+.header-right { display:flex; align-items:center; gap:12px; }
+.health-dot {
+  width:8px; height:8px; border-radius:50%; background:var(--muted);
+  transition:background 0.3s;
+}
+.health-dot.online  { background:var(--success); animation:blink 2s ease infinite; }
+.health-dot.offline { background:var(--error); }
+.badge {
+  font-size:10px; letter-spacing:2px; text-transform:uppercase;
+  color:var(--muted); border:1px solid var(--border);
+  padding:4px 10px; border-radius:20px;
+}
+
+/* Nav tabs */
+.nav-tabs {
+  display:flex; gap:4px;
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:14px; padding:4px; margin-bottom:36px;
+}
+.nav-tab {
+  flex:1; padding:11px 8px; border-radius:10px;
+  border:none; background:transparent;
+  font-family:'Syne',sans-serif; font-size:12px; font-weight:700;
+  color:var(--muted); cursor:pointer; transition:all 0.2s;
+  letter-spacing:0.5px; text-align:center;
+}
+.nav-tab.active { background:var(--surface2); color:var(--text); border:1px solid var(--border); }
+.nav-tab:hover:not(.active) { color:var(--text); }
+
+/* Screens */
+.screen { display:none; }
+.screen.active { display:block; animation:fadeIn 0.3s ease; }
+
+/* Labels, cards, buttons, inputs */
+.section-label {
+  font-size:10px; letter-spacing:2px; text-transform:uppercase;
+  color:var(--muted); margin-bottom:12px;
+}
+.card {
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:16px; padding:24px; margin-bottom:16px;
+}
+.btn {
+  font-family:'Syne',sans-serif; font-size:13px; font-weight:700;
+  padding:12px 20px; border-radius:10px; border:none;
+  cursor:pointer; transition:all 0.2s; letter-spacing:0.5px;
+  white-space:nowrap;
+}
+.btn-primary { background:var(--accent); color:#000; }
+.btn-primary:hover { background:#33eaff; transform:translateY(-1px); box-shadow:0 8px 24px rgba(0,229,255,0.3); }
+.btn-primary:disabled { opacity:0.4; cursor:not-allowed; transform:none; box-shadow:none; }
+.btn-ghost { background:transparent; color:var(--muted); border:1px solid var(--border); }
+.btn-ghost:hover { color:var(--text); border-color:var(--accent); }
+.text-input {
+  background:var(--surface2); border:1px solid var(--border);
+  border-radius:10px; padding:13px 16px;
+  font-family:'DM Mono',monospace; font-size:13px; color:var(--text);
+  outline:none; width:100%; transition:border-color 0.2s;
+}
+.text-input::placeholder { color:var(--muted); }
+.text-input:focus { border-color:var(--accent); }
+
+/* ── UPLOAD TAB ── */
+.drop-zone {
+  border:2px dashed var(--border); border-radius:14px;
+  padding:48px 24px; text-align:center; cursor:pointer;
+  transition:all 0.3s; margin-bottom:16px;
+}
+.drop-zone:hover, .drop-zone.drag-over {
+  border-color:var(--accent); background:rgba(0,229,255,0.04);
+}
+.drop-icon { font-size:36px; margin-bottom:12px; }
+.drop-title { font-family:'Syne',sans-serif; font-size:16px; font-weight:700; margin-bottom:6px; }
+.drop-sub { font-size:12px; color:var(--muted); }
+.url-row { display:flex; gap:10px; margin-bottom:24px; }
+.url-row .text-input { flex:1; }
+
+.video-list-item {
+  display:flex; align-items:center; gap:14px;
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:12px; padding:14px 18px; margin-bottom:8px;
+  transition:border-color 0.2s; cursor:pointer; animation:fadeUp 0.3s ease both;
+}
+.video-list-item:hover { border-color:var(--accent); }
+.video-icon {
+  width:44px; height:32px; background:var(--surface2);
+  border-radius:6px; display:flex; align-items:center;
+  justify-content:center; font-size:16px; flex-shrink:0;
+}
+.video-info { flex:1; min-width:0; }
+.video-name {
+  font-family:'Syne',sans-serif; font-size:13px; font-weight:600;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-bottom:2px;
+}
+.video-meta { font-size:11px; color:var(--muted); }
+.status-pill {
+  font-size:10px; font-weight:600; padding:4px 10px;
+  border-radius:20px; flex-shrink:0; letter-spacing:0.5px; text-transform:uppercase;
+}
+.s-queued  { background:rgba(107,107,133,0.2); color:var(--muted); }
+.s-ingest  { background:rgba(0,229,255,0.15);  color:var(--accent); }
+.s-audio   { background:rgba(124,58,237,0.2);  color:#a78bfa; }
+.s-visual  { background:rgba(245,158,11,0.15); color:var(--accent3); }
+.s-nlp     { background:rgba(16,185,129,0.15); color:var(--success); }
+.s-llm     { background:rgba(239,68,68,0.15);  color:#f87171; }
+.s-storage { background:rgba(0,229,255,0.15);  color:var(--accent); }
+.s-done    { background:rgba(16,185,129,0.15); color:var(--success); }
+.s-error   { background:rgba(239,68,68,0.15);  color:var(--error); }
+
+/* ── TAXONOMY TAB ── */
+.video-select-row { display:flex; gap:10px; margin-bottom:24px; }
+.select-input {
+  flex:1; background:var(--surface2); border:1px solid var(--border);
+  border-radius:10px; padding:12px 16px;
+  font-family:'DM Mono',monospace; font-size:13px; color:var(--text);
+  outline:none; appearance:none; cursor:pointer;
+}
+.select-input:focus { border-color:var(--accent); }
+.select-input option { background:var(--surface); }
+
+.timeline-wrap { display:flex; height:20px; border-radius:8px; overflow:hidden; margin-bottom:24px; gap:2px; }
+.timeline-seg {
+  height:100%; border-radius:2px; cursor:pointer;
+  transition:opacity 0.2s; min-width:3px;
+}
+.timeline-seg:hover { opacity:0.7; }
+
+.segment-card {
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:12px; padding:16px 18px; margin-bottom:8px;
+  display:grid; grid-template-columns:90px 1fr auto;
+  gap:14px; align-items:start; cursor:pointer; transition:all 0.2s;
+}
+.segment-card:hover { border-color:var(--accent); background:var(--surface2); }
+.seg-time {
+  font-family:'Syne',sans-serif; font-size:12px; font-weight:700;
+  color:var(--accent); background:rgba(0,229,255,0.1);
+  border:1px solid rgba(0,229,255,0.2); border-radius:6px;
+  padding:5px 8px; text-align:center; line-height:1.4;
+}
+.seg-tags { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:6px; }
+.seg-tag {
+  font-size:9px; letter-spacing:1px; text-transform:uppercase;
+  padding:3px 8px; border-radius:4px; font-weight:600;
+}
+.tag-subject { background:rgba(124,58,237,0.2); color:#a78bfa; }
+.tag-topic   { background:rgba(0,229,255,0.12); color:var(--accent); }
+.tag-beg     { background:rgba(16,185,129,0.15); color:var(--success); }
+.tag-int     { background:rgba(245,158,11,0.15); color:var(--accent3); }
+.tag-adv     { background:rgba(239,68,68,0.15);  color:#f87171; }
+.seg-summary { font-size:12px; color:var(--text); line-height:1.5; }
+.seg-conf    { width:40px; text-align:right; font-family:'Syne',sans-serif; font-size:12px; font-weight:700; }
+
+/* ── SEARCH TAB ── */
+.search-wrap { position:relative; margin-bottom:16px; }
+.search-input {
+  width:100%; background:var(--surface);
+  border:1.5px solid var(--border); border-radius:14px;
+  padding:18px 60px 18px 20px;
+  font-family:'DM Mono',monospace; font-size:15px; color:var(--text);
+  outline:none; transition:border-color 0.2s, box-shadow 0.2s;
+}
+.search-input:focus { border-color:var(--accent); box-shadow:0 0 0 4px rgba(0,229,255,0.07); }
+.search-input::placeholder { color:var(--muted); }
+.search-btn-inner {
+  position:absolute; right:12px; top:50%; transform:translateY(-50%);
+  background:var(--accent); border:none; border-radius:8px;
+  width:38px; height:38px; display:flex; align-items:center;
+  justify-content:center; cursor:pointer; font-size:16px;
+  transition:all 0.2s; color:#000;
+}
+.search-btn-inner:hover { background:#33eaff; }
+
+.filter-chips { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:24px; }
+.chip {
+  font-family:'DM Mono',monospace; font-size:11px; letter-spacing:1px;
+  padding:6px 14px; border-radius:20px; border:1px solid var(--border);
+  background:transparent; color:var(--muted); cursor:pointer; transition:all 0.2s;
+}
+.chip:hover, .chip.active { border-color:var(--accent); color:var(--accent); background:rgba(0,229,255,0.08); }
+
+.result-card {
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:14px; padding:18px; margin-bottom:10px;
+  display:grid; grid-template-columns:60px 1fr 80px;
+  gap:14px; align-items:center; cursor:pointer; transition:all 0.2s;
+}
+.result-card:hover { border-color:var(--accent); background:var(--surface2); transform:translateX(3px); }
+.result-icon {
+  width:60px; height:40px; background:var(--surface2);
+  border-radius:8px; display:flex; align-items:center;
+  justify-content:center; font-size:22px; position:relative; overflow:hidden;
+}
+.result-icon::after {
+  content:''; position:absolute; inset:0;
+  background:linear-gradient(135deg, rgba(0,229,255,0.1), transparent);
+}
+.result-type-badge {
+  font-size:9px; letter-spacing:1.5px; text-transform:uppercase;
+  padding:2px 7px; border-radius:4px; font-weight:600;
+  display:inline-block; margin-bottom:5px;
+}
+.rb-transcript { background:rgba(124,58,237,0.2); color:#a78bfa; }
+.rb-visual     { background:rgba(0,229,255,0.15); color:var(--accent); }
+.rb-ocr        { background:rgba(16,185,129,0.15); color:var(--success); }
+.result-text { font-size:13px; color:var(--text); line-height:1.5; margin-bottom:4px; }
+.result-text mark { background:rgba(0,229,255,0.2); color:var(--accent); border-radius:2px; padding:0 2px; }
+.result-sub  { font-size:11px; color:var(--muted); }
+.result-jump {
+  font-family:'Syne',sans-serif; font-size:13px; font-weight:700;
+  color:var(--accent); background:rgba(0,229,255,0.1);
+  border:1px solid rgba(0,229,255,0.2); border-radius:8px;
+  padding:8px 10px; text-align:center; cursor:pointer; transition:all 0.2s;
+}
+.result-jump:hover { background:rgba(0,229,255,0.2); transform:scale(1.05); }
+.result-jump small { display:block; font-size:9px; font-family:'DM Mono'; opacity:0.7; font-weight:400; }
+
+/* ── CHAT TAB ── */
+.chat-window {
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:14px; padding:20px;
+  min-height:360px; max-height:480px; overflow-y:auto;
+  margin-bottom:14px; display:flex; flex-direction:column; gap:14px;
+}
+.msg { display:flex; gap:10px; align-items:flex-start; }
+.msg.user { flex-direction:row-reverse; }
+.msg-avatar {
+  width:32px; height:32px; border-radius:8px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:14px; flex-shrink:0;
+}
+.msg.user .msg-avatar { background:rgba(0,229,255,0.15); }
+.msg.bot  .msg-avatar { background:rgba(124,58,237,0.2); }
+.msg-bubble {
+  max-width:75%; padding:12px 16px; border-radius:12px;
+  font-size:13px; line-height:1.6;
+}
+.msg.user .msg-bubble { background:rgba(0,229,255,0.1); border:1px solid rgba(0,229,255,0.2); color:var(--text); }
+.msg.bot  .msg-bubble { background:var(--surface2); border:1px solid var(--border); color:var(--text); }
+.msg-citation {
+  font-size:10px; color:var(--accent); margin-top:6px;
+  padding:3px 8px; background:rgba(0,229,255,0.08);
+  border-radius:4px; display:inline-block; letter-spacing:0.5px;
+}
+.chat-input-row { display:flex; gap:10px; align-items:center; }
+.chat-input-row .text-input { flex:1; }
+.typing-indicator { display:flex; gap:4px; padding:12px 16px; background:var(--surface2); border-radius:12px; width:fit-content; }
+.typing-dot { width:6px; height:6px; border-radius:50%; background:var(--muted); animation:typing-bounce 1.2s ease infinite; }
+.typing-dot:nth-child(2) { animation-delay:0.2s; }
+.typing-dot:nth-child(3) { animation-delay:0.4s; }
+
+/* ── Processing modal ── */
+.modal-overlay {
+  position:fixed; inset:0; background:rgba(0,0,0,0.85);
+  backdrop-filter:blur(10px); z-index:100;
+  display:none; align-items:center; justify-content:center;
+}
+.modal-overlay.open { display:flex; animation:fadeIn 0.3s ease; }
+.modal {
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:20px; width:90%; max-width:560px; padding:32px;
+  animation:scaleIn 0.3s ease;
+}
+.modal-title { font-family:'Syne',sans-serif; font-size:18px; font-weight:800; margin-bottom:4px; }
+.modal-sub   { font-size:12px; color:var(--muted); margin-bottom:28px; }
+.pipeline-step {
+  display:flex; align-items:center; gap:14px;
+  padding:12px 0; border-bottom:1px solid var(--border);
+}
+.pipeline-step:last-child { border-bottom:none; }
+.ps-icon {
+  width:34px; height:34px; border-radius:8px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:16px; flex-shrink:0;
+}
+.ps-icon.done    { background:rgba(16,185,129,0.15); }
+.ps-icon.active  { background:rgba(0,229,255,0.15); animation:pulse-glow 1.5s ease infinite; }
+.ps-icon.pending { background:var(--surface2); }
+.ps-text { flex:1; }
+.ps-name   { font-family:'Syne',sans-serif; font-size:13px; font-weight:600; margin-bottom:2px; }
+.ps-detail { font-size:11px; color:var(--muted); }
+.ps-check  { font-size:16px; }
+.progress-wrap {
+  background:var(--surface2); border-radius:4px; height:4px;
+  margin:24px 0 8px; overflow:hidden;
+}
+.progress-bar {
+  height:100%; background:linear-gradient(90deg, var(--accent2), var(--accent));
+  border-radius:4px; transition:width 0.8s ease;
+}
+.progress-eta { font-size:11px; color:var(--muted); text-align:center; }
+
+/* Empty states */
+.empty { text-align:center; padding:48px 24px; color:var(--muted); }
+.empty-icon { font-size:40px; margin-bottom:12px; opacity:0.4; }
+.empty-text { font-size:13px; }
+
+/* Toast */
+.toast {
+  position:fixed; bottom:24px; right:24px;
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:12px; padding:12px 18px; font-size:13px;
+  z-index:200; animation:slideUp 0.3s ease; display:none;
+}
+.toast.show { display:block; }
+.toast.ok  { border-color:var(--success); color:var(--success); }
+.toast.err { border-color:var(--error); color:var(--error); }
+
+/* Animations */
+@keyframes fadeIn       { from{opacity:0}                            to{opacity:1} }
+@keyframes fadeUp       { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+@keyframes scaleIn      { from{opacity:0;transform:scale(0.95)}      to{opacity:1;transform:scale(1)} }
+@keyframes slideUp      { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+@keyframes blink        { 0%,100%{opacity:1} 50%{opacity:0.3} }
+@keyframes pulse-glow   { 0%,100%{box-shadow:0 0 0 0 rgba(0,229,255,0.3)} 50%{box-shadow:0 0 0 6px rgba(0,229,255,0)} }
+@keyframes typing-bounce{ 0%,100%{transform:translateY(0)} 50%{transform:translateY(-5px)} }
+@keyframes spin         { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+</style>
+</head>
+<body>
+
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+
+<div class="container">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="logo">Kat<span class="vip">Book</span><span class="sub">VIP</span></div>
+    <div class="header-right">
+      <div class="health-dot" id="healthDot" title="API connection"></div>
+      <div class="badge">Educational Video Intelligence</div>
+    </div>
+  </div>
+
+  <!-- Nav -->
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="showTab('upload')">① Upload</button>
+    <button class="nav-tab" onclick="showTab('taxonomy')">② Taxonomy</button>
+    <button class="nav-tab" onclick="showTab('search')">③ Search</button>
+    <button class="nav-tab" onclick="showTab('chat')">④ Chat</button>
+  </div>
+
+  <!-- ══ TAB 1 — UPLOAD ══ -->
+  <div class="screen active" id="screen-upload">
+    <div class="drop-zone" id="dropZone"
+         ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)"
+         onclick="document.getElementById('fileInput').click()">
+      <div class="drop-icon">🎬</div>
+      <div class="drop-title">Drop a video file here</div>
+      <div class="drop-sub">MP4 · AVI · MOV · MKV · WebM — or click to browse</div>
+      <input type="file" id="fileInput" accept="video/*" style="display:none" onchange="handleFileInput(event)">
+    </div>
+
+    <div class="section-label">// or paste a URL (YouTube, Vimeo, direct .mp4, etc.)</div>
+    <div class="url-row">
+      <input class="text-input" id="urlInput" type="url"
+             placeholder="https://youtube.com/watch?v=... or any video URL"
+             onkeydown="if(event.key==='Enter') submitUrl()">
+      <button class="btn btn-primary" onclick="submitUrl()">+ Add URL</button>
+    </div>
+
+    <div class="section-label">// Video queue</div>
+    <div id="videoQueue">
+      <div class="empty" id="queueEmpty">
+        <div class="empty-icon">📭</div>
+        <div class="empty-text">No videos yet — drop a file or paste a URL above</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ TAB 2 — TAXONOMY ══ -->
+  <div class="screen" id="screen-taxonomy">
+    <div class="video-select-row">
+      <select class="select-input" id="taxVideoSelect" onchange="loadTaxonomy()">
+        <option value="">— select a processed video —</option>
+      </select>
+      <button class="btn btn-ghost" onclick="loadTaxonomy()">↻ Refresh</button>
+    </div>
+
+    <video id="taxPlayer" controls
+           style="width:100%;max-height:420px;border-radius:14px;background:#000;margin-bottom:20px;display:none;"></video>
+
+    <div id="taxBody">
+      <div class="empty" id="taxEmpty">
+        <div class="empty-icon">🗂️</div>
+        <div class="empty-text">Select a processed video to view its segment taxonomy</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ TAB 3 — SEARCH ══ -->
+  <div class="screen" id="screen-search">
+    <div class="search-wrap">
+      <input class="search-input" id="searchInput"
+             placeholder="Search across all videos… 'Newton's laws', 'photosynthesis', 'quadratic formula'"
+             onkeydown="if(event.key==='Enter') runSearch()">
+      <button class="search-btn-inner" onclick="runSearch()">⌕</button>
+    </div>
+
+    <div class="filter-chips" id="searchFilters">
+      <button class="chip active" onclick="setChip(this,'')">All Subjects</button>
+      <button class="chip" onclick="setChip(this,'Mathematics')">Mathematics</button>
+      <button class="chip" onclick="setChip(this,'Physics')">Physics</button>
+      <button class="chip" onclick="setChip(this,'Chemistry')">Chemistry</button>
+      <button class="chip" onclick="setChip(this,'Biology')">Biology</button>
+      <button class="chip" onclick="setChip(this,'Computer Science')">Computer Science</button>
+      <button class="chip" onclick="setChip(this,'English')">English</button>
+    </div>
+
+    <div id="searchResults">
+      <div class="empty">
+        <div class="empty-icon">🔍</div>
+        <div class="empty-text">Type a query and press Enter to search all indexed videos</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ TAB 4 — CHAT ══ -->
+  <div class="screen" id="screen-chat">
+    <div style="margin-bottom:16px;">
+      <select class="select-input" id="chatVideoSelect" onchange="onChatVideoChange()">
+        <option value="">— select a video to ask about —</option>
+      </select>
+    </div>
+
+    <div class="chat-window" id="chatWindow">
+      <div class="empty">
+        <div class="empty-icon">💬</div>
+        <div class="empty-text">Select a processed video, then ask anything about its content</div>
+      </div>
+    </div>
+
+    <div class="chat-input-row">
+      <input class="text-input" id="chatInput"
+             placeholder="Ask anything about this video…"
+             onkeydown="if(event.key==='Enter') sendChatMessage()"
+             disabled>
+      <button class="btn btn-primary" id="chatSendBtn" onclick="sendChatMessage()" disabled>Send</button>
+    </div>
+  </div>
+
+</div><!-- /.container -->
+
+<!-- Processing modal -->
+<div class="modal-overlay" id="processingModal">
+  <div class="modal">
+    <div class="modal-title">⚙️ Processing Video</div>
+    <div class="modal-sub" id="modalSub">Initialising…</div>
+    <div id="pipelineSteps">
+      <div class="pipeline-step">
+        <div class="ps-icon pending" id="psi-ingest">📥</div>
+        <div class="ps-text"><div class="ps-name">Stage 1 — Ingest</div><div class="ps-detail" id="psd-ingest">Waiting…</div></div>
+        <div class="ps-check" id="psc-ingest" style="color:var(--muted)">○</div>
+      </div>
+      <div class="pipeline-step">
+        <div class="ps-icon pending" id="psi-audio">🎤</div>
+        <div class="ps-text"><div class="ps-name">Stage 2 — Audio + Visual (parallel)</div><div class="ps-detail" id="psd-audio">Waiting…</div></div>
+        <div class="ps-check" id="psc-audio" style="color:var(--muted)">○</div>
+      </div>
+      <div class="pipeline-step">
+        <div class="ps-icon pending" id="psi-nlp">🧠</div>
+        <div class="ps-text"><div class="ps-name">Stage 3 — NLP Enrichment</div><div class="ps-detail" id="psd-nlp">Waiting…</div></div>
+        <div class="ps-check" id="psc-nlp" style="color:var(--muted)">○</div>
+      </div>
+      <div class="pipeline-step">
+        <div class="ps-icon pending" id="psi-segmentation">🧩</div>
+        <div class="ps-text"><div class="ps-name">Stage 5 — Segmentation</div><div class="ps-detail" id="psd-segmentation">Waiting…</div></div>
+        <div class="ps-check" id="psc-segmentation" style="color:var(--muted)">○</div>
+      </div>
+      <div class="pipeline-step">
+        <div class="ps-icon pending" id="psi-llm">✨</div>
+        <div class="ps-text"><div class="ps-name">Stage 4 — LLM Classification</div><div class="ps-detail" id="psd-llm">Waiting…</div></div>
+        <div class="ps-check" id="psc-llm" style="color:var(--muted)">○</div>
+      </div>
+      <div class="pipeline-step">
+        <div class="ps-icon pending" id="psi-storage">💾</div>
+        <div class="ps-text"><div class="ps-name">Stage 6 — Storage & Index</div><div class="ps-detail" id="psd-storage">Waiting…</div></div>
+        <div class="ps-check" id="psc-storage" style="color:var(--muted)">○</div>
+      </div>
+    </div>
+    <div class="progress-wrap"><div class="progress-bar" id="modalProgressBar" style="width:0%"></div></div>
+    <div class="progress-eta" id="modalEta">Starting…</div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// api/main.py mounts this file at /ui on the SAME FastAPI app that serves /api/v1/*,
+// so same-origin is correct whenever this is served by that app (local or the 5090
+// server). window.KATBOOK_API_BASE lets a standalone static host (e.g. serving this
+// file separately from the API) point elsewhere.
+const API = window.KATBOOK_API_BASE || window.location.origin;
+
+// Kaggle serves this over a free ngrok tunnel, and ngrok's free tier shows an
+// interstitial "you are about to visit..." warning page for EVERY request to
+// the tunnel (not just the first page navigation) unless this header is set —
+// so plain fetch() calls silently get HTML back instead of JSON and everything
+// looks "offline". Shadow fetch() for same-origin API calls so every call site
+// below gets this for free without a signature change.
+const _rawFetch = window.fetch.bind(window);
+function fetch(url, opts = {}) {
+  if (typeof url === 'string' && url.startsWith(API)) {
+    opts = { ...opts, headers: { 'ngrok-skip-browser-warning': 'true', ...(opts.headers || {}) } };
+  }
+  return _rawFetch(url, opts);
+}
+
+// ── State ──────────────────────────────────────────────────────────────────────
+const state = {
+  videos: {},       // videoId → {videoId, name, status}
+  pollTimers: {},   // videoId → intervalId
+};
+let _searchSubject = '';
+
+// ── Startup ────────────────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  checkHealth();
+  setInterval(checkHealth, 30000);
+  loadVideoList();
+});
+
+async function checkHealth() {
+  const dot = document.getElementById('healthDot');
+  try {
+    const r = await fetch(`${API}/health`, { signal: AbortSignal.timeout(8000) });
+    dot.className = r.ok ? 'health-dot online' : 'health-dot offline';
+  } catch { dot.className = 'health-dot offline'; }
+}
+
+// state.videos was previously pure in-memory JS state — lost on every page
+// reload, which matters a lot once the UI is reached over a Kaggle ngrok
+// tunnel rather than a stable localhost tab. GET /api/v1/videos gives the
+// queue/taxonomy-select/chat-select something to repopulate from, and
+// in-progress jobs resume background polling (no modal popup — that would
+// be a surprising thing to have happen just from opening the page).
+async function loadVideoList() {
+  try {
+    const r = await fetch(`${API}/api/v1/videos`);
+    if (!r.ok) return;
+    const d = await r.json();
+    (d.videos || []).forEach(v => {
+      const status = (v.stage || 'queued').toLowerCase();
+      state.videos[v.video_id] = { videoId: v.video_id, name: v.title || v.video_id, status };
+      if (!['done', 'failed'].includes(status) && !state.pollTimers[v.video_id]) {
+        state.pollTimers[v.video_id] = setInterval(() => pollOnce(v.video_id), 3000);
+      }
+    });
+    renderQueue();
+    syncSelects();
+  } catch {}
+}
+
+// ── Tab nav ────────────────────────────────────────────────────────────────────
+function showTab(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('screen-' + name).classList.add('active');
+  const idx = { upload:0, taxonomy:1, search:2, chat:3 }[name];
+  document.querySelectorAll('.nav-tab')[idx].classList.add('active');
+}
+
+// ── Upload tab ─────────────────────────────────────────────────────────────────
+function handleDragOver(e) { e.preventDefault(); document.getElementById('dropZone').classList.add('drag-over'); }
+function handleDragLeave()  { document.getElementById('dropZone').classList.remove('drag-over'); }
+function handleDrop(e) {
+  e.preventDefault(); handleDragLeave();
+  const file = e.dataTransfer.files[0];
+  file && file.type.startsWith('video/') ? uploadFile(file) : showToast('Drop a video file', 'err');
+}
+function handleFileInput(e) { const f = e.target.files[0]; if (f) uploadFile(f); }
+
+async function uploadFile(file) {
+  const fd = new FormData();
+  fd.append('file', file);
+  try {
+    const r = await fetch(`${API}/api/v1/videos/upload`, { method:'POST', body:fd });
+    if (!r.ok) throw new Error(await r.text());
+    const d = await r.json();
+    addToQueue(d.video_id, file.name, 'queued');
+    startPolling(d.video_id);
+    showToast('Queued: ' + file.name, 'ok');
+  } catch(e) { showToast('Upload failed: ' + e.message, 'err'); }
+}
+
+async function submitUrl() {
+  const url = document.getElementById('urlInput').value.trim();
+  if (!url) return;
+  try {
+    const r = await fetch(`${API}/api/v1/videos/url`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({ url }),
+    });
+    if (!r.ok) throw new Error(await r.text());
+    const d = await r.json();
+    document.getElementById('urlInput').value = '';
+    const name = url.split('/').pop().split('?')[0] || url.slice(-30);
+    addToQueue(d.video_id, name, 'queued');
+    startPolling(d.video_id);
+    showToast('URL queued for processing', 'ok');
+  } catch(e) { showToast('Failed: ' + e.message, 'err'); }
+}
+
+function addToQueue(videoId, name, status) {
+  state.videos[videoId] = { videoId, name, status };
+  renderQueue();
+  syncSelects();
+}
+
+function renderQueue() {
+  const wrap = document.getElementById('videoQueue');
+  wrap.querySelectorAll('.video-list-item').forEach(el => el.remove());
+  const empty = document.getElementById('queueEmpty');
+  const items = Object.values(state.videos);
+  empty.style.display = items.length ? 'none' : '';
+
+  items.slice().reverse().forEach(v => {
+    const el = document.createElement('div');
+    el.className = 'video-list-item';
+    el.id = 'vi-' + v.videoId;
+    el.onclick = () => { if (v.status === 'done') { setVal('taxVideoSelect', v.videoId); loadTaxonomy(); showTab('taxonomy'); } };
+    el.innerHTML = `
+      <div class="video-icon">🎬</div>
+      <div class="video-info">
+        <div class="video-name">${esc(v.name)}</div>
+        <div class="video-meta">${v.videoId.slice(0,8)}…</div>
+      </div>
+      <div class="status-pill ${sc(v.status)}">${sl(v.status)}</div>`;
+    wrap.appendChild(el);
+  });
+}
+
+function updateQueueStatus(videoId, status) {
+  const v = state.videos[videoId]; if (!v) return;
+  v.status = status;
+  const el = document.getElementById('vi-' + videoId);
+  if (el) {
+    el.querySelector('.status-pill').className = 'status-pill ' + sc(status);
+    el.querySelector('.status-pill').textContent = sl(status);
+  }
+}
+
+// ── Polling ────────────────────────────────────────────────────────────────────
+// Must match the Stage enum orchestrator/worker.py actually reports (was
+// previously out of sync: included a 'visual' stage that's never set — audio
+// and visual analysis run in parallel under a single 'audio' stage marker —
+// and was missing 'segmentation', which IS reported between nlp and llm).
+const STAGES = ['ingest','audio','nlp','segmentation','llm','storage'];
+const STAGE_PROG  = { ingest:10, audio:35, nlp:55, segmentation:65, llm:85, storage:100 };
+const STAGE_DETAIL= {
+  ingest:'Downloading and demuxing video…',
+  audio:'Transcribing (Whisper) + analyzing frames (SigLIP/YOLO/OCR) in parallel…',
+  nlp:'Embedding, keywords, named entities…',
+  segmentation:'Detecting topic boundaries (embedding drift, speaker/scene change)…',
+  llm:'LLM classification and confidence scoring…',
+  storage:'Writing to Postgres/SQLite, Qdrant, Elasticsearch…',
+};
+let _modalStage = null;
+
+function startPolling(videoId) {
+  openModal(videoId);
+  state.pollTimers[videoId] = setInterval(() => pollOnce(videoId), 3000);
+}
+
+async function pollOnce(videoId) {
+  try {
+    const r = await fetch(`${API}/api/v1/videos/${videoId}/status`);
+    if (!r.ok) return;
+    const d = await r.json();
+    const stage  = (d.stage  || 'ingest').toLowerCase();
+    const status = (d.status || stage).toLowerCase();
+    updateModalStage(stage);
+    updateQueueStatus(videoId, stage);
+    if (status === 'done') finishPoll(videoId);
+    else if (status === 'failed') errorPoll(videoId, d.error || 'Unknown error');
+  } catch {}
+}
+
+function finishPoll(videoId) {
+  clearInterval(state.pollTimers[videoId]);
+  updateQueueStatus(videoId, 'done');
+  closeModal();
+  syncSelects();
+  showToast('Processing complete! Opening taxonomy…', 'ok');
+  setTimeout(() => { setVal('taxVideoSelect', videoId); loadTaxonomy(); showTab('taxonomy'); }, 1500);
+}
+
+function errorPoll(videoId, msg) {
+  clearInterval(state.pollTimers[videoId]);
+  updateQueueStatus(videoId, 'error');
+  closeModal();
+  showToast('Error: ' + msg, 'err');
+}
+
+// ── Processing modal ───────────────────────────────────────────────────────────
+function openModal(videoId) {
+  const v = state.videos[videoId] || {};
+  document.getElementById('modalSub').textContent = v.name || videoId;
+  STAGES.forEach(s => {
+    document.getElementById('psi-'+s).className = 'ps-icon pending';
+    document.getElementById('psd-'+s).textContent = 'Waiting…';
+    document.getElementById('psc-'+s).textContent = '○';
+    document.getElementById('psc-'+s).style.color = 'var(--muted)';
+  });
+  document.getElementById('modalProgressBar').style.width = '0%';
+  document.getElementById('modalEta').textContent = 'Starting…';
+  _modalStage = null;
+  document.getElementById('processingModal').classList.add('open');
+}
+
+function updateModalStage(cur) {
+  if (_modalStage === cur) return;
+  _modalStage = cur;
+  const idx = STAGES.indexOf(cur);
+  STAGES.forEach((s, i) => {
+    const icon  = document.getElementById('psi-'+s);
+    const det   = document.getElementById('psd-'+s);
+    const chk   = document.getElementById('psc-'+s);
+    if (i < idx) {
+      icon.className = 'ps-icon done'; det.textContent = 'Complete ✓';
+      chk.textContent = '✓'; chk.style.color = 'var(--success)';
+    } else if (i === idx) {
+      icon.className = 'ps-icon active'; det.textContent = STAGE_DETAIL[s] || 'Running…';
+      chk.textContent = '⟳'; chk.style.color = 'var(--accent)';
+    } else {
+      icon.className = 'ps-icon pending'; det.textContent = 'Waiting…';
+      chk.textContent = '○'; chk.style.color = 'var(--muted)';
+    }
+  });
+  document.getElementById('modalProgressBar').style.width = (STAGE_PROG[cur] || 0) + '%';
+  document.getElementById('modalEta').textContent = 'Stage: ' + cur + ' — processing…';
+}
+
+function closeModal() {
+  _modalStage = null;
+  document.getElementById('processingModal').classList.remove('open');
+}
+
+// ── Taxonomy tab ───────────────────────────────────────────────────────────────
+async function loadTaxonomy() {
+  const videoId = document.getElementById('taxVideoSelect').value;
+  const body = document.getElementById('taxBody');
+  const player = document.getElementById('taxPlayer');
+  if (!videoId) {
+    body.innerHTML = `<div class="empty"><div class="empty-icon">🗂️</div><div class="empty-text">Select a processed video to view its segment taxonomy</div></div>`;
+    player.style.display = 'none';
+    player.removeAttribute('src');
+    return;
+  }
+  // Original file may not be ready yet (still processing, or never had a
+  // local file recorded) — 404 on /file just leaves the player hidden
+  // rather than showing a broken video element.
+  player.src = `${API}/api/v1/videos/${videoId}/file`;
+  player.style.display = '';
+  player.onerror = () => { player.style.display = 'none'; };
+  body.innerHTML = `<div class="empty"><div class="empty-icon" style="animation:spin 1s linear infinite">⟳</div><div class="empty-text">Loading…</div></div>`;
+  try {
+    const r = await fetch(`${API}/api/v1/videos/${videoId}/timeline`);
+    if (!r.ok) throw new Error(await r.text());
+    renderTaxonomy(await r.json());
+  } catch(e) {
+    body.innerHTML = `<div class="empty"><div class="empty-text" style="color:var(--error)">Failed: ${esc(e.message)}</div></div>`;
+  }
+}
+
+function seekTo(t) {
+  const player = document.getElementById('taxPlayer');
+  if (player && player.style.display !== 'none' && !isNaN(t)) player.currentTime = t;
+}
+
+function renderTaxonomy(data) {
+  const segs  = data.segments || [];
+  const total = segs.length ? segs[segs.length-1].end_time || 1 : 1;
+  const body  = document.getElementById('taxBody');
+
+  const barHTML = segs.map((s, i) => {
+    const w = ((s.end_time - s.start_time) / total * 100).toFixed(2);
+    return `<div class="timeline-seg" style="width:${w}%;background:${subjColor(s.taxonomy?.subject)}"
+               title="${esc(s.taxonomy?.subject||'')} · ${fmt(s.start_time)}"
+               onclick="seekTo(${s.start_time}); document.getElementById('tseg-${i}').scrollIntoView({behavior:'smooth',block:'center'})"></div>`;
+  }).join('');
+
+  const cardsHTML = segs.map((s, i) => {
+    const t = s.taxonomy || {};
+    const conf = Math.round((s.confidence || 0) * 100);
+    const cCol = conf >= 80 ? 'var(--success)' : conf >= 60 ? 'var(--accent3)' : 'var(--error)';
+    return `
+      <div class="segment-card" id="tseg-${i}" onclick="seekTo(${s.start_time})">
+        <div class="seg-time">${fmt(s.start_time)}<br>↓<br>${fmt(s.end_time)}</div>
+        <div>
+          <div class="seg-tags">
+            ${t.subject   ? `<span class="seg-tag tag-subject">${esc(t.subject)}</span>` : ''}
+            ${t.topic     ? `<span class="seg-tag tag-topic">${esc(t.topic)}</span>` : ''}
+            ${t.difficulty? `<span class="seg-tag ${diffCls(t.difficulty)}">${esc(t.difficulty)}</span>` : ''}
+          </div>
+          <div class="seg-summary">${esc(s.summary || '—')}</div>
+        </div>
+        <div class="seg-conf" style="color:${cCol}">${conf}%</div>
+      </div>`;
+  }).join('');
+
+  body.innerHTML = `
+    <div class="section-label">// Timeline — ${segs.length} segments · ${esc(data.video_id)}</div>
+    <div class="timeline-wrap">${barHTML}</div>
+    <div class="section-label">// Segments</div>
+    ${cardsHTML}`;
+}
+
+// ── Search tab ─────────────────────────────────────────────────────────────────
+function setChip(btn, subject) {
+  document.querySelectorAll('#searchFilters .chip').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  _searchSubject = subject;
+}
+
+async function runSearch() {
+  const q = document.getElementById('searchInput').value.trim();
+  if (!q) return;
+  const box = document.getElementById('searchResults');
+  box.innerHTML = `<div class="empty"><div class="empty-icon" style="animation:spin 1s linear infinite">⟳</div><div class="empty-text">Searching…</div></div>`;
+  try {
+    const r = await fetch(`${API}/api/v1/search`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({ query:q, subject:_searchSubject||null, limit:10 }),
+    });
+    if (!r.ok) throw new Error(await r.text());
+    renderSearchResults((await r.json()).results || [], q);
+  } catch(e) {
+    box.innerHTML = `<div class="empty"><div class="empty-text" style="color:var(--error)">Search failed: ${esc(e.message)}</div></div>`;
+  }
+}
+
+function renderSearchResults(results, query) {
+  const box = document.getElementById('searchResults');
+  if (!results.length) {
+    box.innerHTML = `<div class="empty"><div class="empty-icon">🔍</div><div class="empty-text">No results — try a different query</div></div>`;
+    return;
+  }
+  const terms = query.trim().split(/\s+/).map(t => t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));
+  const re = new RegExp(`(${terms.join('|')})`, 'gi');
+  const ICONS  = { transcript:'🎤', visual:'🖼️', ocr:'📝' };
+  const BADGES = { transcript:'rb-transcript', visual:'rb-visual', ocr:'rb-ocr' };
+
+  box.innerHTML = `<div class="section-label">// ${results.length} results for "${esc(query)}"</div>` +
+    results.map(r => {
+      const type    = r.type || 'transcript';
+      const snippet = (r.transcript || r.summary || '').replace(re, '<mark>$1</mark>');
+      const score   = Math.round((r.score||0)*100);
+      return `
+        <div class="result-card">
+          <div class="result-icon">${ICONS[type]||'🎤'}</div>
+          <div>
+            <span class="result-type-badge ${BADGES[type]||'rb-transcript'}">${type}</span>
+            <div class="result-text">${snippet||'—'}</div>
+            <div class="result-sub">${esc(r.video_name||r.video_id||'')} · ${esc(r.subject||'')} / ${esc(r.topic||'')} · ${score}% match</div>
+          </div>
+          <div class="result-jump" onclick="jumpTo('${esc(r.video_id)}',${r.start_time||0})">${fmt(r.start_time||0)}<small>JUMP</small></div>
+        </div>`;
+    }).join('');
+}
+
+function jumpTo(videoId, t) {
+  setVal('taxVideoSelect', videoId);
+  loadTaxonomy().then(() => {
+    showTab('taxonomy');
+    const player = document.getElementById('taxPlayer');
+    if (player && player.style.display !== 'none') {
+      // currentTime can be ignored if set before the browser has loaded
+      // enough of the video to know its duration/seekable range.
+      if (player.readyState >= 1) player.currentTime = t;
+      else player.addEventListener('loadedmetadata', () => { player.currentTime = t; }, { once: true });
+    }
+    showToast('Jumped to ' + fmt(t), 'ok');
+  });
+}
+
+// ── Chat tab ───────────────────────────────────────────────────────────────────
+function onChatVideoChange() {
+  const vid = document.getElementById('chatVideoSelect').value;
+  const enabled = !!vid;
+  document.getElementById('chatInput').disabled = !enabled;
+  document.getElementById('chatSendBtn').disabled = !enabled;
+  const win = document.getElementById('chatWindow');
+  if (enabled) {
+    win.innerHTML = '';
+    botMsg(`Hello! I'm ready to answer questions about this video. What would you like to know?`, null);
+  }
+}
+
+async function sendChatMessage() {
+  const input = document.getElementById('chatInput');
+  const q = input.value.trim();
+  const vid = document.getElementById('chatVideoSelect').value;
+  if (!q || !vid) return;
+  input.value = '';
+  userMsg(q);
+  const typing = typingMsg();
+  try {
+    const r = await fetch(`${API}/api/v1/chat`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({ video_id:vid, question:q }),
+    });
+    typing.remove();
+    if (!r.ok) throw new Error(await r.text());
+    const d = await r.json();
+    botMsg(d.answer, d.source_timestamp);
+  } catch(e) {
+    typing.remove();
+    botMsg('Sorry, an error occurred: ' + e.message, null);
+  }
+}
+
+function userMsg(text) {
+  const win = document.getElementById('chatWindow');
+  const el = document.createElement('div');
+  el.className = 'msg user';
+  el.innerHTML = `<div class="msg-avatar">👤</div><div class="msg-bubble">${esc(text)}</div>`;
+  win.appendChild(el); win.scrollTop = win.scrollHeight;
+}
+
+function botMsg(text, ts) {
+  const win = document.getElementById('chatWindow');
+  const el = document.createElement('div');
+  el.className = 'msg bot';
+  el.innerHTML = `
+    <div class="msg-avatar">🤖</div>
+    <div class="msg-bubble">${esc(text)}
+      ${ts!=null ? `<div class="msg-citation">⏱ source: ${fmt(ts)}</div>` : ''}
+    </div>`;
+  win.appendChild(el); win.scrollTop = win.scrollHeight;
+}
+
+function typingMsg() {
+  const win = document.getElementById('chatWindow');
+  const el = document.createElement('div');
+  el.className = 'msg bot';
+  el.innerHTML = `<div class="msg-avatar">🤖</div><div class="typing-indicator"><div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div></div>`;
+  win.appendChild(el); win.scrollTop = win.scrollHeight;
+  return el;
+}
+
+// ── Video select sync ──────────────────────────────────────────────────────────
+function syncSelects() {
+  const done = Object.values(state.videos).filter(v => v.status === 'done');
+  ['taxVideoSelect','chatVideoSelect'].forEach(id => {
+    const sel = document.getElementById(id);
+    const cur = sel.value;
+    sel.innerHTML = `<option value="">— select a processed video —</option>`;
+    done.forEach(v => {
+      const opt = document.createElement('option');
+      opt.value = v.videoId; opt.textContent = v.name;
+      sel.appendChild(opt);
+    });
+    if (cur) sel.value = cur;
+  });
+}
+
+function setVal(id, val) { const el = document.getElementById(id); if (el) el.value = val; }
+
+// ── Helpers ────────────────────────────────────────────────────────────────────
+function fmt(secs) {
+  const s = Math.floor(secs||0), m = Math.floor(s/60), h = Math.floor(m/60);
+  return h > 0
+    ? `${h}:${String(m%60).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`
+    : `${m}:${String(s%60).padStart(2,'0')}`;
+}
+
+function esc(str) {
+  return String(str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function sc(s) {
+  // 'visual'/'error' CSS classes kept as-is below — just remapped from the
+  // real stage names (segmentation/failed) they were never actually wired to.
+  return ({queued:'s-queued',ingest:'s-ingest',audio:'s-audio',segmentation:'s-visual',
+           nlp:'s-nlp',llm:'s-llm',storage:'s-storage',done:'s-done',failed:'s-error'})[s] || 's-queued';
+}
+function sl(s) {
+  return ({queued:'Queued',ingest:'Ingesting',audio:'Transcribing',segmentation:'Segmenting',
+           nlp:'NLP',llm:'LLM',storage:'Storing',done:'✓ Done',failed:'✗ Failed'})[s] || s;
+}
+
+function subjColor(subject) {
+  return ({'Mathematics':'#3b82f6','Physics':'#8b5cf6','Chemistry':'#10b981',
+           'Biology':'#059669','Computer Science':'#00e5ff','English':'#f59e0b',
+           'History':'#f97316','Geography':'#06b6d4','Economics':'#a78bfa'})[subject] || '#6b6b85';
+}
+
+function diffCls(d) {
+  if (!d) return 'seg-tag';
+  const l = d.toLowerCase();
+  if (l==='beginner'||l==='easy')         return 'seg-tag tag-beg';
+  if (l==='intermediate'||l==='medium')   return 'seg-tag tag-int';
+  return 'seg-tag tag-adv';
+}
+
+let _toastT = null;
+function showToast(msg, type='ok') {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.className = `toast show ${type}`;
+  if (_toastT) clearTimeout(_toastT);
+  _toastT = setTimeout(() => el.classList.remove('show'), 3500);
+}
+</script>
+</body>
+</html>
