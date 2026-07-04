@@ -3,7 +3,7 @@ timm==1.0.3
 ultralytics==8.2.0
 paddlepaddle==2.6.1
 paddleocr==2.7.3
-Pillow==10.3.0
-torch==2.3.0
+Pillow==12.2.0
+torch==2.12.1
 torchvision==0.18.0
 opencv-python==4.9.0.80

@@ -14,7 +14,7 @@
 # GPU build note — RTX 5090 / Blackwell (sm_120):
 #   The plain PyPI torch/torchvision wheels below are CPU-only. Install the CUDA 12.8+
 #   build FIRST, then install the rest of this file (pip will see them already satisfied):
-#     pip install torch==2.7.0 torchvision==0.22.0 --index-url https://download.pytorch.org/whl/cu128
+#     pip install torch==2.12.1 torchvision==0.22.0 --index-url https://download.pytorch.org/whl/cu128
 #   Verify the exact cu128-compatible patch versions against the PyTorch install matrix
 #   at deploy time — Blackwell support is recent enough that this is worth double-checking.
 #
@@ -26,14 +26,14 @@
 # your CUDA/driver combo on the 5090 box before locking it.
 
 # ── API / orchestrator base ────────────────────────────────────────────────────
-python-dotenv==1.0.1
+python-dotenv==1.2.2
 pydantic==2.7.1
-jinja2==3.1.4
+jinja2==3.1.6
 fastapi==0.111.0
 uvicorn==0.30.0
 ffmpeg-python==0.2.0
 openai==1.30.0
-yt-dlp==2024.5.27          # stage1_ingest resolves pasted video URLs (YouTube/Vimeo/etc) through this
+yt-dlp==2026.6.9          # stage1_ingest resolves pasted video URLs (YouTube/Vimeo/etc) through this
 
 # ── Audio (stage2a) ─────────────────────────────────────────────────────────────
 faster-whisper==1.0.3
@@ -43,14 +43,14 @@ soundfile==0.12.1
 pyannote.audio==3.1.1     # MIT — gated model, needs HF_TOKEN (gap analysis §1.1)
 
 # ── Visual (stage2b) — GPU ──────────────────────────────────────────────────────
-torch==2.7.0               # install from cu128 index FIRST — see Blackwell note above
+torch==2.12.1               # install from cu128 index FIRST — see Blackwell note above
 torchvision==0.22.0
 open-clip-torch==2.24.0
 timm==1.0.3
 ultralytics==8.2.0         # AGPL-3.0 — needs legal sign-off before closed-source prod use (gap §2.2)
 paddlepaddle-gpu==2.6.1     # GPU build — NOT paddlepaddle (CPU), see risk note above
 paddleocr==2.7.3
-Pillow==10.3.0
+Pillow==12.2.0
 opencv-python==4.9.0.80
 
 # ── NLP (stage3) ─────────────────────────────────────────────────────────────────
