@@ -33,6 +33,9 @@ class _MemoryBackend:
     def scan_keys(self, prefix: str):
         return [k for k in self._store if k.startswith(prefix)]
 
+    def delete(self, key):
+        self._store.pop(key, None)
+
 
 class JobState:
     TTL = 60 * 60 * 24 * 7  # 7 days
@@ -60,6 +63,9 @@ class JobState:
     def get(self, video_id: str) -> dict:
         raw = self.r.hgetall(f"vip:job:{video_id}")
         return {k.decode(): v.decode() for k, v in raw.items()} if raw else {}
+
+    def delete(self, video_id: str):
+        self.r.delete(f"vip:job:{video_id}")
 
     def list_recent(self, limit: int = 50) -> list:
         """All jobs known to this backend, newest first. Redis: only sees jobs

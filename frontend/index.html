@@ -163,6 +163,14 @@ body::before {
   font-size:10px; font-weight:600; padding:4px 10px;
   border-radius:20px; flex-shrink:0; letter-spacing:0.5px; text-transform:uppercase;
 }
+.queue-toolbar { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
+.queue-toolbar .btn { padding:8px 14px; font-size:11px; }
+.video-remove-btn {
+  background:transparent; border:none; color:var(--muted); cursor:pointer;
+  font-size:15px; line-height:1; padding:6px 8px; border-radius:6px;
+  flex-shrink:0; transition:all 0.15s;
+}
+.video-remove-btn:hover { color:var(--error); background:rgba(239,68,68,0.12); }
 .s-queued  { background:rgba(107,107,133,0.2); color:var(--muted); }
 .s-ingest  { background:rgba(0,229,255,0.15);  color:var(--accent); }
 .s-audio   { background:rgba(124,58,237,0.2);  color:#a78bfa; }
@@ -183,6 +191,45 @@ body::before {
 }
 .select-input:focus { border-color:var(--accent); }
 .select-input option { background:var(--surface); }
+
+/* ── TAXONOMY LIBRARY TREE ── */
+.tax-stats { display:flex; gap:12px; margin-bottom:20px; flex-wrap:wrap; }
+.tax-stat {
+  background:var(--surface); border:1px solid var(--border); border-radius:10px;
+  padding:10px 16px; font-size:12px; color:var(--muted);
+}
+.tax-stat b { font-family:'Syne',sans-serif; font-size:16px; color:var(--text); display:block; }
+.tax-subject {
+  background:var(--surface); border:1px solid var(--border); border-radius:12px;
+  margin-bottom:10px; overflow:hidden;
+}
+.tax-subject-header {
+  display:flex; align-items:center; gap:10px; padding:14px 16px;
+  cursor:pointer; user-select:none; transition:background 0.15s;
+}
+.tax-subject-header:hover { background:var(--surface2); }
+.tax-subject-dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+.tax-subject-name { font-family:'Syne',sans-serif; font-weight:700; font-size:14px; flex:1; }
+.tax-subject-count { font-size:11px; color:var(--muted); }
+.tax-caret { font-size:10px; color:var(--muted); transition:transform 0.15s; }
+.tax-subject.open .tax-caret { transform:rotate(90deg); }
+.tax-topics { display:none; padding:0 16px 14px 16px; }
+.tax-subject.open .tax-topics { display:block; }
+.tax-topic { margin-bottom:10px; padding-left:20px; border-left:2px solid var(--border); }
+.tax-topic-name {
+  font-size:12px; font-weight:600; color:var(--text); margin-bottom:6px;
+  display:flex; align-items:center; gap:8px;
+}
+.tax-topic-count { font-size:10px; color:var(--muted); font-weight:400; }
+.tax-videos { display:flex; flex-wrap:wrap; gap:6px; }
+.tax-video-chip {
+  display:flex; align-items:center; gap:6px; background:var(--surface2);
+  border:1px solid var(--border); border-radius:8px; padding:6px 10px;
+  font-size:11px; cursor:pointer; transition:all 0.15s; max-width:260px;
+}
+.tax-video-chip:hover { border-color:var(--accent); color:var(--accent); }
+.tax-video-chip .vc-title { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.tax-video-chip .vc-conf { color:var(--muted); flex-shrink:0; }
 
 .timeline-wrap { display:flex; height:20px; border-radius:8px; overflow:hidden; margin-bottom:24px; gap:2px; }
 .timeline-seg {
@@ -214,7 +261,9 @@ body::before {
 .tag-beg     { background:rgba(16,185,129,0.15); color:var(--success); }
 .tag-int     { background:rgba(245,158,11,0.15); color:var(--accent3); }
 .tag-adv     { background:rgba(239,68,68,0.15);  color:#f87171; }
+.tag-neutral { background:var(--surface2); color:var(--muted); }
 .seg-summary { font-size:12px; color:var(--text); line-height:1.5; }
+.seg-meta    { font-size:11px; color:var(--muted); margin-top:6px; display:flex; gap:12px; flex-wrap:wrap; }
 .seg-conf    { width:40px; text-align:right; font-family:'Syne',sans-serif; font-size:12px; font-weight:700; }
 
 /* ── SEARCH TAB ── */
@@ -402,7 +451,7 @@ body::before {
   <!-- Nav -->
   <div class="nav-tabs">
     <button class="nav-tab active" onclick="showTab('upload')">① Upload</button>
-    <button class="nav-tab" onclick="showTab('taxonomy')">② Taxonomy</button>
+    <button class="nav-tab" onclick="showTaxonomyTab()">② Taxonomy</button>
     <button class="nav-tab" onclick="showTab('search')">③ Search</button>
     <button class="nav-tab" onclick="showTab('chat')">④ Chat</button>
   </div>
@@ -427,6 +476,10 @@ body::before {
     </div>
 
     <div class="section-label">// Video queue</div>
+    <div class="queue-toolbar">
+      <button class="btn btn-ghost" onclick="clearFailedVideos()">✕ Clear failed/error</button>
+      <button class="btn btn-ghost" onclick="clearAllVideos()">🗑 Clear all</button>
+    </div>
     <div id="videoQueue">
       <div class="empty" id="queueEmpty">
         <div class="empty-icon">📭</div>
@@ -437,20 +490,41 @@ body::before {
 
   <!-- ══ TAB 2 — TAXONOMY ══ -->
   <div class="screen" id="screen-taxonomy">
-    <div class="video-select-row">
-      <select class="select-input" id="taxVideoSelect" onchange="loadTaxonomy()">
-        <option value="">— select a processed video —</option>
-      </select>
-      <button class="btn btn-ghost" onclick="loadTaxonomy()">↻ Refresh</button>
+
+    <!-- Library-wide view: subject -> topic -> videos tree -->
+    <div id="taxLibraryView">
+      <div class="video-select-row">
+        <div class="section-label" style="margin:0">// Taxonomy — whole library</div>
+        <button class="btn btn-ghost" onclick="loadTaxonomyLibrary()">↻ Refresh</button>
+      </div>
+      <div id="taxStats" class="tax-stats"></div>
+      <div id="taxTree">
+        <div class="empty" id="taxTreeEmpty">
+          <div class="empty-icon">🗂️</div>
+          <div class="empty-text">No processed videos yet — taxonomy fills in as videos finish</div>
+        </div>
+      </div>
     </div>
 
-    <video id="taxPlayer" controls
-           style="width:100%;max-height:420px;border-radius:14px;background:#000;margin-bottom:20px;display:none;"></video>
+    <!-- Single-video drill-down: existing timeline + segment breakdown -->
+    <div id="taxVideoView" style="display:none">
+      <div class="video-select-row">
+        <button class="btn btn-ghost" onclick="showTaxLibrary()">← Library</button>
+        <select class="select-input" id="taxVideoSelect" onchange="loadTaxonomy()">
+          <option value="">— select a processed video —</option>
+        </select>
+        <button class="btn btn-ghost" onclick="loadTaxonomy()">↻ Refresh</button>
+        <button class="btn btn-ghost" id="taxViewToggle" onclick="toggleTaxViewMode()">🌳 Tree View</button>
+      </div>
 
-    <div id="taxBody">
-      <div class="empty" id="taxEmpty">
-        <div class="empty-icon">🗂️</div>
-        <div class="empty-text">Select a processed video to view its segment taxonomy</div>
+      <video id="taxPlayer" controls
+             style="width:100%;max-height:420px;border-radius:14px;background:#000;margin-bottom:20px;display:none;"></video>
+
+      <div id="taxBody">
+        <div class="empty" id="taxEmpty">
+          <div class="empty-icon">🗂️</div>
+          <div class="empty-text">Select a processed video to view its segment taxonomy</div>
+        </div>
       </div>
     </div>
   </div>
@@ -567,12 +641,12 @@ const API = window.KATBOOK_API_BASE || window.location.origin;
 // looks "offline". Shadow fetch() for same-origin API calls so every call site
 // below gets this for free without a signature change.
 const _rawFetch = window.fetch.bind(window);
-function fetch(url, opts = {}) {
+const fetch = function (url, opts = {}) {
   if (typeof url === 'string' && url.startsWith(API)) {
     opts = { ...opts, headers: { 'ngrok-skip-browser-warning': 'true', ...(opts.headers || {}) } };
   }
   return _rawFetch(url, opts);
-}
+};
 
 // ── State ──────────────────────────────────────────────────────────────────────
 const state = {
@@ -586,6 +660,7 @@ window.addEventListener('DOMContentLoaded', () => {
   checkHealth();
   setInterval(checkHealth, 30000);
   loadVideoList();
+  loadTaxonomyLibrary();
 });
 
 async function checkHealth() {
@@ -626,6 +701,87 @@ function showTab(name) {
   document.getElementById('screen-' + name).classList.add('active');
   const idx = { upload:0, taxonomy:1, search:2, chat:3 }[name];
   document.querySelectorAll('.nav-tab')[idx].classList.add('active');
+}
+
+// Nav-tab entry point — always resets to the library tree view rather than
+// whatever single video was last open, so the tab reliably shows "the whole
+// library" every time it's clicked directly (as opposed to being jumped to
+// from a specific video via openTaxVideo(), which shows the drill-down).
+function showTaxonomyTab() {
+  showTab('taxonomy');
+  showTaxLibrary();
+}
+
+function showTaxLibrary() {
+  document.getElementById('taxVideoView').style.display = 'none';
+  document.getElementById('taxLibraryView').style.display = '';
+  loadTaxonomyLibrary();
+}
+
+// Switches to the single-video drill-down (existing timeline/segment-card
+// view) and loads that video's data. Returns the loadTaxonomy() promise so
+// callers that need to act after the data's in (e.g. jumpTo's seek) can chain.
+function openTaxVideo(videoId) {
+  document.getElementById('taxLibraryView').style.display = 'none';
+  document.getElementById('taxVideoView').style.display = '';
+  setVal('taxVideoSelect', videoId);
+  return loadTaxonomy();
+}
+
+async function loadTaxonomyLibrary() {
+  const statsEl = document.getElementById('taxStats');
+  const treeEl  = document.getElementById('taxTree');
+  try {
+    const r = await fetch(`${API}/api/v1/taxonomy`);
+    if (!r.ok) throw new Error(await r.text());
+    const data = await r.json();
+    renderTaxonomyLibrary(data);
+  } catch (e) {
+    statsEl.innerHTML = '';
+    treeEl.innerHTML = `<div class="empty"><div class="empty-text" style="color:var(--error)">Failed: ${esc(e.message)}</div></div>`;
+  }
+}
+
+function renderTaxonomyLibrary(data) {
+  const subjects = data.subjects || [];
+  const statsEl = document.getElementById('taxStats');
+  const treeEl  = document.getElementById('taxTree');
+
+  if (!subjects.length) {
+    statsEl.innerHTML = '';
+    treeEl.innerHTML = `<div class="empty"><div class="empty-icon">🗂️</div><div class="empty-text">No processed videos yet — taxonomy fills in as videos finish</div></div>`;
+    return;
+  }
+
+  const totalVideos = new Set(subjects.flatMap(s => s.topics.flatMap(t => t.videos.map(v => v.video_id)))).size;
+  const totalTopics = subjects.reduce((n, s) => n + s.topics.length, 0);
+  statsEl.innerHTML = `
+    <div class="tax-stat"><b>${subjects.length}</b>subjects</div>
+    <div class="tax-stat"><b>${totalTopics}</b>topics</div>
+    <div class="tax-stat"><b>${totalVideos}</b>videos</div>`;
+
+  treeEl.innerHTML = subjects.map((s, si) => `
+    <div class="tax-subject" id="tax-subj-${si}">
+      <div class="tax-subject-header" onclick="document.getElementById('tax-subj-${si}').classList.toggle('open')">
+        <span class="tax-caret">▶</span>
+        <span class="tax-subject-dot" style="background:${subjColor(s.subject)}"></span>
+        <span class="tax-subject-name">${esc(s.subject)}</span>
+        <span class="tax-subject-count">${s.video_count} video${s.video_count===1?'':'s'} · ${s.topics.length} topic${s.topics.length===1?'':'s'}</span>
+      </div>
+      <div class="tax-topics">
+        ${s.topics.map(t => `
+          <div class="tax-topic">
+            <div class="tax-topic-name">${esc(t.topic)} <span class="tax-topic-count">(${t.videos.length})</span></div>
+            <div class="tax-videos">
+              ${t.videos.map(v => `
+                <div class="tax-video-chip" onclick="openTaxVideo('${esc(v.video_id)}')" title="${esc(v.title)}">
+                  <span class="vc-title">${esc(v.title)}</span>
+                  <span class="vc-conf">${Math.round(v.avg_confidence*100)}%</span>
+                </div>`).join('')}
+            </div>
+          </div>`).join('')}
+      </div>
+    </div>`).join('');
 }
 
 // ── Upload tab ─────────────────────────────────────────────────────────────────
@@ -686,14 +842,15 @@ function renderQueue() {
     const el = document.createElement('div');
     el.className = 'video-list-item';
     el.id = 'vi-' + v.videoId;
-    el.onclick = () => { if (v.status === 'done') { setVal('taxVideoSelect', v.videoId); loadTaxonomy(); showTab('taxonomy'); } };
+    el.onclick = () => { if (v.status === 'done') { showTab('taxonomy'); openTaxVideo(v.videoId); } };
     el.innerHTML = `
       <div class="video-icon">🎬</div>
       <div class="video-info">
         <div class="video-name">${esc(v.name)}</div>
         <div class="video-meta">${v.videoId.slice(0,8)}…</div>
       </div>
-      <div class="status-pill ${sc(v.status)}">${sl(v.status)}</div>`;
+      <div class="status-pill ${sc(v.status)}">${sl(v.status)}</div>
+      <button class="video-remove-btn" title="Remove from queue" onclick="event.stopPropagation(); confirmRemoveVideo('${v.videoId}', '${esc(v.name).replace(/'/g,"\\'")}')">✕</button>`;
     wrap.appendChild(el);
   });
 }
@@ -750,14 +907,51 @@ function finishPoll(videoId) {
   closeModal();
   syncSelects();
   showToast('Processing complete! Opening taxonomy…', 'ok');
-  setTimeout(() => { setVal('taxVideoSelect', videoId); loadTaxonomy(); showTab('taxonomy'); }, 1500);
+  setTimeout(() => { showTab('taxonomy'); openTaxVideo(videoId); }, 1500);
 }
 
 function errorPoll(videoId, msg) {
   clearInterval(state.pollTimers[videoId]);
-  updateQueueStatus(videoId, 'error');
+  // 'failed' (not 'error') to match Stage.FAILED's value, which is what sc()/sl()
+  // and loadVideoList()'s reload path key off of — using 'error' here left failed
+  // videos silently falling through to the default queued styling/label.
+  updateQueueStatus(videoId, 'failed');
   closeModal();
   showToast('Error: ' + msg, 'err');
+}
+
+// ── Remove / clear videos from the queue ──────────────────────────────────────
+async function removeVideo(videoId, opts = {}) {
+  clearInterval(state.pollTimers[videoId]);
+  delete state.pollTimers[videoId];
+  delete state.videos[videoId];
+  renderQueue();
+  syncSelects();
+  try {
+    const r = await fetch(`${API}/api/v1/videos/${videoId}`, { method: 'DELETE' });
+    if (!r.ok && r.status !== 404) throw new Error(await r.text());
+  } catch (e) {
+    if (!opts.silent) showToast('Remove failed: ' + e.message, 'err');
+  }
+}
+
+function confirmRemoveVideo(videoId, name) {
+  if (confirm(`Remove "${name}" from the queue?`)) removeVideo(videoId);
+}
+
+async function clearFailedVideos() {
+  const ids = Object.values(state.videos).filter(v => v.status === 'failed').map(v => v.videoId);
+  if (!ids.length) { showToast('No failed videos to clear', 'ok'); return; }
+  await Promise.all(ids.map(id => removeVideo(id, { silent: true })));
+  showToast(`Cleared ${ids.length} failed video${ids.length === 1 ? '' : 's'}`, 'ok');
+}
+
+async function clearAllVideos() {
+  const ids = Object.keys(state.videos);
+  if (!ids.length) return;
+  if (!confirm(`Remove all ${ids.length} video${ids.length === 1 ? '' : 's'} from the queue?`)) return;
+  await Promise.all(ids.map(id => removeVideo(id, { silent: true })));
+  showToast('Queue cleared', 'ok');
 }
 
 // ── Processing modal ───────────────────────────────────────────────────────────
@@ -813,6 +1007,7 @@ async function loadTaxonomy() {
     body.innerHTML = `<div class="empty"><div class="empty-icon">🗂️</div><div class="empty-text">Select a processed video to view its segment taxonomy</div></div>`;
     player.style.display = 'none';
     player.removeAttribute('src');
+    _currentTaxData = null;
     return;
   }
   // Original file may not be ready yet (still processing, or never had a
@@ -836,7 +1031,82 @@ function seekTo(t) {
   if (player && player.style.display !== 'none' && !isNaN(t)) player.currentTime = t;
 }
 
+// Per-video taxonomy has two views on the same fetched /timeline data: the
+// original flat segment-card list, and a subject -> topic -> segments tree
+// (same visual shape as the library-wide tree on the other tab). Cached so
+// toggling between them doesn't re-fetch.
+let _taxViewMode   = 'list';
+let _currentTaxData = null;
+
+function toggleTaxViewMode() {
+  _taxViewMode = _taxViewMode === 'list' ? 'tree' : 'list';
+  document.getElementById('taxViewToggle').textContent = _taxViewMode === 'list' ? '🌳 Tree View' : '📋 List View';
+  if (_currentTaxData) renderTaxonomyBody(_currentTaxData);
+}
+
 function renderTaxonomy(data) {
+  _currentTaxData = data;
+  renderTaxonomyBody(data);
+}
+
+function renderTaxonomyBody(data) {
+  if (_taxViewMode === 'tree') renderTaxonomyTree(data);
+  else renderTaxonomyList(data);
+}
+
+function renderTaxonomyTree(data) {
+  const segs = data.segments || [];
+  const body = document.getElementById('taxBody');
+  if (!segs.length) {
+    body.innerHTML = `<div class="empty"><div class="empty-icon">🗂️</div><div class="empty-text">No segments to build a tree from</div></div>`;
+    return;
+  }
+
+  const tree = {};
+  segs.forEach(s => {
+    const t = s.taxonomy || {};
+    const subject = t.subject || 'Uncategorized';
+    const topic   = t.topic   || 'Uncategorized';
+    tree[subject] = tree[subject] || {};
+    (tree[subject][topic] = tree[subject][topic] || []).push(s);
+  });
+  const subjects = Object.keys(tree).sort();
+
+  body.innerHTML = `
+    <div class="section-label">// Taxonomy tree — ${segs.length} segments · ${esc(data.video_id)}</div>
+    ${subjects.map((subject, si) => {
+      const topics     = tree[subject];
+      const topicNames = Object.keys(topics).sort();
+      const segCount   = topicNames.reduce((n, tn) => n + topics[tn].length, 0);
+      return `
+      <div class="tax-subject open" id="vtax-subj-${si}">
+        <div class="tax-subject-header" onclick="document.getElementById('vtax-subj-${si}').classList.toggle('open')">
+          <span class="tax-caret">▶</span>
+          <span class="tax-subject-dot" style="background:${subjColor(subject)}"></span>
+          <span class="tax-subject-name">${esc(subject)}</span>
+          <span class="tax-subject-count">${segCount} segment${segCount===1?'':'s'} · ${topicNames.length} topic${topicNames.length===1?'':'s'}</span>
+        </div>
+        <div class="tax-topics">
+          ${topicNames.map(topic => {
+            const items = topics[topic];
+            return `
+            <div class="tax-topic">
+              <div class="tax-topic-name">${esc(topic)} <span class="tax-topic-count">(${items.length})</span></div>
+              <div class="tax-videos">
+                ${items.map(s => `
+                  <div class="tax-video-chip" onclick="seekTo(${s.start_time}); showToast('Jumped to ' + fmt(${s.start_time}), 'ok')" title="${esc(s.summary||'')}">
+                    <span class="vc-title">${fmt(s.start_time)} — ${esc((s.summary||'').slice(0,40))}</span>
+                    <span class="vc-conf">${Math.round((s.confidence||0)*100)}%</span>
+                  </div>`).join('')}
+              </div>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>`;
+    }).join('')}`;
+}
+
+function renderTaxonomyList(data) {
   const segs  = data.segments || [];
   const total = segs.length ? segs[segs.length-1].end_time || 1 : 1;
   const body  = document.getElementById('taxBody');
@@ -852,6 +1122,15 @@ function renderTaxonomy(data) {
     const t = s.taxonomy || {};
     const conf = Math.round((s.confidence || 0) * 100);
     const cCol = conf >= 80 ? 'var(--success)' : conf >= 60 ? 'var(--accent3)' : 'var(--error)';
+    const subtopics = t.subtopics || [];
+    const keywords  = s.tags || [];
+    const metaParts = [
+      s.content_type    ? `📼 ${esc(s.content_type)}` : '',
+      t.grade_level     ? `🎓 ${esc(t.grade_level)}` : '',
+      t.speaker_role && t.speaker_role !== 'unknown' ? `🗣️ ${esc(t.speaker_role)}` : '',
+      t.language        ? `🌐 ${esc(t.language)}` : '',
+      t.has_visual_content ? `🖼️ has visuals` : '',
+    ].filter(Boolean);
     return `
       <div class="segment-card" id="tseg-${i}" onclick="seekTo(${s.start_time})">
         <div class="seg-time">${fmt(s.start_time)}<br>↓<br>${fmt(s.end_time)}</div>
@@ -860,8 +1139,11 @@ function renderTaxonomy(data) {
             ${t.subject   ? `<span class="seg-tag tag-subject">${esc(t.subject)}</span>` : ''}
             ${t.topic     ? `<span class="seg-tag tag-topic">${esc(t.topic)}</span>` : ''}
             ${t.difficulty? `<span class="seg-tag ${diffCls(t.difficulty)}">${esc(t.difficulty)}</span>` : ''}
+            ${subtopics.map(st => `<span class="seg-tag tag-neutral">${esc(st)}</span>`).join('')}
           </div>
           <div class="seg-summary">${esc(s.summary || '—')}</div>
+          ${keywords.length ? `<div class="seg-tags" style="margin-top:6px">${keywords.map(k => `<span class="seg-tag tag-neutral">#${esc(k)}</span>`).join('')}</div>` : ''}
+          ${metaParts.length ? `<div class="seg-meta">${metaParts.map(m => `<span>${m}</span>`).join('')}</div>` : ''}
         </div>
         <div class="seg-conf" style="color:${cCol}">${conf}%</div>
       </div>`;
@@ -928,9 +1210,8 @@ function renderSearchResults(results, query) {
 }
 
 function jumpTo(videoId, t) {
-  setVal('taxVideoSelect', videoId);
-  loadTaxonomy().then(() => {
-    showTab('taxonomy');
+  showTab('taxonomy');
+  openTaxVideo(videoId).then(() => {
     const player = document.getElementById('taxPlayer');
     if (player && player.style.display !== 'none') {
       // currentTime can be ignored if set before the browser has loaded

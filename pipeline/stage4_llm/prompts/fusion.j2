@@ -1,7 +1,7 @@
 You are a precise educational content tagger for the Katbook platform.
 
-KATBOOK SUBJECT TAXONOMY (use these subject names exactly as written):
-{{ taxonomy | tojson(indent=2) }}
+KATBOOK SUBJECT TAXONOMY (use one of these subject names exactly as written):
+{{ subjects | join(", ") }}
 
 DOMAIN GLOSSARY (key educational terms):
 {{ glossary | join(", ") }}

@@ -31,9 +31,12 @@ class Demuxer:
         if has_audio:
             raw = work / f"{video_id}_raw.wav"
             audio_path = work / f"{video_id}.wav"
-            (ffmpeg.input(source_path).audio
-             .output(str(raw), ar=self.SAMPLE_RATE, ac=1, acodec="pcm_s16le")
-             .overwrite_output().run(quiet=True))
+            try:
+                (ffmpeg.input(source_path).audio
+                 .output(str(raw), ar=self.SAMPLE_RATE, ac=1, acodec="pcm_s16le")
+                 .overwrite_output().run(quiet=True))
+            except ffmpeg.Error as e:
+                raise ValueError(f"FFmpeg audio extraction failed: {e.stderr.decode()}")
             data, sr = sf.read(str(raw))
             denoised = nr.reduce_noise(y=data, sr=sr, stationary=False)
             sf.write(str(audio_path), denoised, sr)
@@ -43,19 +46,22 @@ class Demuxer:
         frames_dir = work / f"{video_id}_frames"
         frames_dir.mkdir(exist_ok=True)
 
-        if config.FRAME_SCENE_DETECT:
-            (ffmpeg.input(source_path)
-             .filter("select", "gt(scene,0.35)")
-             .filter("scale", 1280, -1)
-             .output(str(frames_dir / "frame_%04d.jpg"), vsync="vfr", q=2)
-             .overwrite_output().run(quiet=True))
-        else:
-            fps = round(1 / config.FRAME_INTERVAL_SECS, 5)
-            (ffmpeg.input(source_path)
-             .filter("fps", fps=fps)
-             .filter("scale", 1280, -1)
-             .output(str(frames_dir / "frame_%04d.jpg"), q=2)
-             .overwrite_output().run(quiet=True))
+        try:
+            if config.FRAME_SCENE_DETECT:
+                (ffmpeg.input(source_path)
+                 .filter("select", "gt(scene,0.35)")
+                 .filter("scale", 1280, -1)
+                 .output(str(frames_dir / "frame_%04d.jpg"), vsync="vfr", q=2)
+                 .overwrite_output().run(quiet=True))
+            else:
+                fps = round(1 / config.FRAME_INTERVAL_SECS, 5)
+                (ffmpeg.input(source_path)
+                 .filter("fps", fps=fps)
+                 .filter("scale", 1280, -1)
+                 .output(str(frames_dir / "frame_%04d.jpg"), q=2)
+                 .overwrite_output().run(quiet=True))
+        except ffmpeg.Error as e:
+            raise ValueError(f"FFmpeg frame extraction failed: {e.stderr.decode()}")
 
         frames = sorted(frames_dir.glob("*.jpg"))
         print(f"[Stage 1] video_id={video_id} duration={duration:.0f}s "
@@ -88,6 +94,12 @@ class Demuxer:
             "merge_output_format": "mp4",
             "quiet": True,
             "no_warnings": True,
+            # Without this, a URL that carries BOTH a video id and a playlist
+            # id (e.g. a video opened from inside a playlist) makes yt-dlp
+            # download the entire playlist by default — many files, none
+            # matching the single "source.*" this code expects, so the
+            # download silently "succeeds" while producing nothing usable.
+            "noplaylist": True,
         }
         try:
             with yt_dlp.YoutubeDL(opts) as ydl:

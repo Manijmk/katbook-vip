@@ -26,13 +26,20 @@ torchvision
 opencv-python
 
 # ── NLP ───────────────────────────────────────────────────────────────────────
-sentence-transformers  # Apache 2.0 — semantic embeddings
-keybert                # MIT — keyword extraction
-yake                   # MIT — unsupervised keywords
-spacy                  # MIT — NER  (also run: python -m spacy download en_core_web_trf)
+# sentence-transformers pinned to match requirements/production.txt: newer
+# releases (>3.0.x) bundle a multimodal encoder that unconditionally imports
+# torchcodec at package-import time, which in turn needs native FFmpeg shared
+# libraries (libavutil.so.*) that Kaggle's image doesn't ship — even though
+# this project only ever does text embeddings. keybert's own __init__.py
+# unconditionally imports sentence_transformers too, so this pin has to hold
+# regardless of whether KeyLLM (keybert's optional LLM-based mode) is used.
+sentence-transformers==3.0.0  # Apache 2.0 — semantic embeddings
+keybert==0.8.4                # MIT — keyword extraction
+yake                           # MIT — unsupervised keywords
+spacy                          # MIT — NER  (also run: python -m spacy download en_core_web_trf)
 numpy
 scipy
-kneed                  # BSD — elbow detection for segmentation
+kneed                          # BSD — elbow detection for segmentation
 
 # ── LLM serving (open source) ─────────────────────────────────────────────────
 openai                 # Apache 2.0 — SDK only, points to local vLLM server

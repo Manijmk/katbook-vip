@@ -57,6 +57,35 @@ os.makedirs(RESULT_DIR, exist_ok=True)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
+# 0b. GPU SPLIT — must run before torch is imported anywhere in this process
+# ─────────────────────────────────────────────────────────────────────────────
+def _detect_gpu_count() -> int:
+    """nvidia-smi, not torch.cuda.* — the latter initializes a CUDA context
+    that locks in CUDA_VISIBLE_DEVICES as of THIS moment, before we've had a
+    chance to set it below."""
+    try:
+        out = subprocess.check_output(["nvidia-smi", "-L"], stderr=subprocess.DEVNULL)
+        return len(out.decode().strip().splitlines())
+    except Exception:
+        return 0
+
+
+NGPU = _detect_gpu_count()
+if NGPU >= 2:
+    # Kaggle "GPU T4 x2" = two separate 16GB pools. This process (the CV/NLP
+    # pipeline, via VIPWorker) gets GPU 1; start_llm_server() pins vLLM to
+    # GPU 0, so the two never contend for the same 16GB.
+    os.environ["CUDA_VISIBLE_DEVICES"] = "1"
+    print(f"[katbook_kaggle] {NGPU} GPUs detected — pipeline pinned to GPU 1, vLLM will use GPU 0")
+elif NGPU == 1:
+    print("[katbook_kaggle] 1 GPU detected (e.g. Kaggle P100) — vLLM and the "
+          "pipeline will share it; start_llm_server() defaults to a lower "
+          "--gpu-memory-utilization to leave headroom for the CV/NLP stages")
+else:
+    print("[katbook_kaggle] no GPU detected via nvidia-smi — CPU mode")
+
+
+# ─────────────────────────────────────────────────────────────────────────────
 # 1. INSTALL DEPENDENCIES
 # ─────────────────────────────────────────────────────────────────────────────
 def install_dependencies():
@@ -93,11 +122,17 @@ def install_dependencies():
         "Pillow",
         "opencv-python",
         # NLP
-        "sentence-transformers",    # Apache-2.0 — semantic embeddings
-        "keybert",                  # MIT — keyword extraction
-        "yake",                     # MIT — unsupervised keywords
-        "spacy",                    # MIT — named entity recognition
-        "kneed",                    # BSD  — elbow detection for segmentation
+        # sentence-transformers/keybert pinned to match requirements/production.txt:
+        # newer sentence-transformers (>3.0.x) unconditionally imports torchcodec
+        # at package-import time for multimodal (audio/video) support, which needs
+        # native FFmpeg shared libs Kaggle's image doesn't ship — even though this
+        # project only ever does text embeddings. keybert's __init__.py imports
+        # sentence_transformers unconditionally too, so both must stay pinned.
+        "sentence-transformers==3.0.0",  # Apache-2.0 — semantic embeddings
+        "keybert==0.8.4",                # MIT — keyword extraction
+        "yake",                          # MIT — unsupervised keywords
+        "spacy",                         # MIT — named entity recognition
+        "kneed",                         # BSD  — elbow detection for segmentation
         # LLM (open-source serving — no cloud API)
         "openai",                   # Apache-2.0 — SDK, points to local vLLM
         "vllm",                     # Apache-2.0 — local GPU inference server
@@ -106,8 +141,15 @@ def install_dependencies():
     ]
 
     print("[Install] pip installing packages ...")
+    # No --upgrade: Kaggle's base image already ships fastapi/uvicorn/pillow/
+    # pydantic/opencv-python etc. at versions that work fine for us. Forcing
+    # --upgrade across this whole list drags shared deps (protobuf, pydantic,
+    # numba, starlette, cuda-python) past what Kaggle's preinstalled RAPIDS
+    # (cuml/cudf), google-cloud, and gradio stacks pin — none of which this
+    # pipeline imports, but pip still warns loudly about the conflict. Plain
+    # `install` only touches what's actually missing or version-pinned above.
     subprocess.run(
-        [sys.executable, "-m", "pip", "install", "-q", "--upgrade"] + packages,
+        [sys.executable, "-m", "pip", "install", "-q"] + packages,
         check=True,
     )
 
@@ -130,8 +172,15 @@ _vllm_proc    = None
 
 
 def start_llm_server(model: str = _VLLM_MODEL, port: int = _VLLM_PORT,
-                     timeout: int = 240) -> None:
-    """Launch vLLM as a background process and wait until it is healthy."""
+                     timeout: int = 240, gpu_memory_utilization: float = None) -> None:
+    """Launch vLLM as a background process and wait until it is healthy.
+
+    On a single small (16GB-class) GPU — Kaggle P100, or a single T4 — vLLM
+    shares the card with the rest of the pipeline, so this defaults to a much
+    lower memory fraction than on a dedicated GPU. Pass
+    gpu_memory_utilization= to override (e.g. raise it if you skip the CV
+    stages, or lower it further if you still hit OOMs).
+    """
     global _vllm_proc
 
     import urllib.request
@@ -145,9 +194,16 @@ def start_llm_server(model: str = _VLLM_MODEL, port: int = _VLLM_PORT,
     except Exception:
         pass
 
+    env = os.environ.copy()
+    if NGPU >= 2:
+        env["CUDA_VISIBLE_DEVICES"] = "0"  # vLLM's own GPU, separate from the pipeline's GPU 1
+        mem_util = gpu_memory_utilization or 0.85
+    else:
+        mem_util = gpu_memory_utilization or 0.40  # sharing one small GPU with the CV/NLP pipeline
+
     print("=" * 60)
     print(f"STEP 2 — Starting vLLM server ({model})")
-    print("         This loads the model onto GPU — takes ~90 s")
+    print(f"         gpu-memory-utilization={mem_util} — loads onto GPU, takes ~90 s")
     print("=" * 60)
 
     _vllm_proc = subprocess.Popen(
@@ -156,10 +212,11 @@ def start_llm_server(model: str = _VLLM_MODEL, port: int = _VLLM_PORT,
             "--model",                  model,
             "--quantization",           "awq",
             "--max-model-len",          "4096",
-            "--gpu-memory-utilization", "0.85",
+            "--gpu-memory-utilization", str(mem_util),
             "--port",                   str(port),
             "--disable-log-requests",
         ],
+        env=env,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
     )
@@ -194,14 +251,47 @@ def stop_llm_server() -> None:
 #     RabbitMQ/Postgres/Redis routed around via config.IS_KAGGLE (see
 #     api/main.py's _job_state()/_publish()/_get_storage_reader()).
 # ─────────────────────────────────────────────────────────────────────────────
-_UI_PORT = 8000
+_UI_PORT     = 8000
+_UI_LOG_PATH = "/kaggle/working/logs/uvicorn.log"
 _uvicorn_proc = None
 
 
-def start_ui_server(port: int = _UI_PORT, ngrok_authtoken: str = None, timeout: int = 60) -> str:
+def tail_ui_log(n_chars: int = 8000) -> None:
+    """Print the tail of the UI server's log. Run this any time — especially
+    right after a failed upload/search/chat request — to see the real
+    traceback. FastAPI logs unhandled request exceptions here, not to
+    whatever client made the request, which only ever sees a generic 500."""
+    try:
+        with open(_UI_LOG_PATH, "r", errors="replace") as f:
+            f.seek(0, os.SEEK_END)
+            size = f.tell()
+            f.seek(max(0, size - n_chars))
+            print(f.read())
+    except FileNotFoundError:
+        print(f"(no log yet at {_UI_LOG_PATH})")
+
+
+def start_ui_server(port: int = _UI_PORT, ngrok_authtoken: str = None, timeout: int = 420) -> str:
     """Start api/main.py as a background process, then tunnel it out via
     pyngrok. Returns the public base URL — open f"{url}/ui" for the UI itself,
     f"{url}/docs" for the raw API.
+
+    On Kaggle, api/main.py now loads the full VIPWorker() (all 6 GPU stages)
+    at FastAPI startup, before it accepts any requests — this used to happen
+    lazily on the first request instead (usually GET /api/v1/videos, fired by
+    the frontend on every page load), which blocked the event loop for the
+    whole load and made even /health time out (UI showed "offline"), and
+    silently re-triggered the same failing load on every later request if it
+    ever threw. Loading it here means failures show up immediately in the log
+    tail below instead of as a delayed, opaque 500 in the browser — but it
+    also means startup can take 2-5 minutes, hence the longer default timeout.
+
+    Logs to a FILE (_UI_LOG_PATH), not subprocess.PIPE: a pipe only has
+    ~64KB of buffer, and once startup finishes this function stops reading
+    it, so anything logged afterward — e.g. the traceback from a failed
+    upload — would just sit unread (and could eventually block the server
+    process once the buffer fills). Call tail_ui_log() any time to inspect
+    what the server has actually logged, for the server's whole lifetime.
 
     ngrok_authtoken: get a free one at https://dashboard.ngrok.com/get-started/your-authtoken
     and pass it here, or set it as a Kaggle Secret named NGROK_AUTHTOKEN (same
@@ -212,6 +302,7 @@ def start_ui_server(port: int = _UI_PORT, ngrok_authtoken: str = None, timeout: 
 
     import urllib.request
     health_url = f"http://localhost:{port}/health"
+    os.makedirs(os.path.dirname(_UI_LOG_PATH), exist_ok=True)
 
     try:
         urllib.request.urlopen(health_url, timeout=2)
@@ -219,27 +310,44 @@ def start_ui_server(port: int = _UI_PORT, ngrok_authtoken: str = None, timeout: 
     except Exception:
         print("=" * 60)
         print(f"STEP — Starting API + UI server on port {port}")
+        print("         Kaggle: loads all 6 GPU stages before accepting requests — watch below")
+        print(f"         full log: {_UI_LOG_PATH}  — call tail_ui_log() any time")
         print("=" * 60)
+        log_file = open(_UI_LOG_PATH, "w")
         _uvicorn_proc = subprocess.Popen(
             [sys.executable, "-m", "uvicorn", "api.main:app",
              "--host", "0.0.0.0", "--port", str(port)],
             cwd=PROJECT_DIR,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.PIPE,
+            stdout=log_file,
+            stderr=subprocess.STDOUT,
         )
         deadline = time.time() + timeout
+        last_pos = 0
         while time.time() < deadline:
             try:
                 urllib.request.urlopen(health_url, timeout=2)
                 print(f"[UI] server ready on port {port}")
                 break
             except Exception:
-                time.sleep(2)
+                pass
+            if _uvicorn_proc.poll() is not None:
+                print(f"[UI] server process exited early (code {_uvicorn_proc.returncode})")
+                tail_ui_log()
+                raise RuntimeError("UI server exited during startup — see log above")
+            try:
+                with open(_UI_LOG_PATH, "r", errors="replace") as f:
+                    f.seek(last_pos)
+                    new = f.read()
+                    last_pos = f.tell()
+                if new.strip():
+                    print(new, end="")
+            except FileNotFoundError:
+                pass
+            time.sleep(2)
         else:
-            stderr_out = _uvicorn_proc.stderr.read(3000).decode(errors="replace")
-            raise RuntimeError(
-                f"[UI] server did not start within {timeout}s.\n--- stderr ---\n{stderr_out}"
-            )
+            print(f"[UI] server did not become healthy within {timeout}s")
+            tail_ui_log()
+            raise RuntimeError("UI server startup timed out — see log above")
 
     from pyngrok import ngrok, conf
     token = ngrok_authtoken or os.environ.get("NGROK_AUTHTOKEN")

@@ -127,8 +127,11 @@ class VIPWorker:
             seg_frames     = [f for f in visual_res
                               if seg["start"] <= f["timestamp"] <= seg["end"]]
             seg_text       = " ".join(s["text"] for s in seg_transcript)
-            embs           = nlp_res["segment_embeddings"]
-            seg_emb        = embs[min(i, len(embs) - 1)] if embs else [0.0] * 384
+            # Embed THIS segment's own text directly — nlp_res["segment_embeddings"]
+            # is indexed by fixed-size ~30s window, not by final segment (see
+            # SegmentEmbedder.embed()'s docstring), so reusing it here was storing
+            # semantically mismatched vectors in Qdrant for most segments.
+            seg_emb        = self.nlp.embedder.embed(seg_text)
 
             tag = self.fuser.tag_segment(seg_text, nlp_res, seg_frames)
 
@@ -187,7 +190,18 @@ class VIPWorker:
                 )
 
     def start(self):
-        conn = pika.BlockingConnection(pika.URLParameters(config.RMQ_URL))
+        # heartbeat=0 disables AMQP heartbeats — required because _on_message
+        # blocks the connection for the full pipeline duration (whisper +
+        # visual + NLP + one LLM call per segment, easily minutes on CPU).
+        # BlockingConnection only sends/processes heartbeats between calls, so
+        # a long callback starves them; without this, RabbitMQ decides the
+        # connection is dead mid-job and drops it — the job itself finishes
+        # fine, but the final basic_ack() then hits a closed channel and
+        # crashes the whole worker (seen in practice: "topic=... conf=1.00"
+        # logged immediately before ChannelWrongStateError).
+        params = pika.URLParameters(config.RMQ_URL)
+        params.heartbeat = 0
+        conn = pika.BlockingConnection(params)
         ch   = conn.channel()
         # QUEUE_IN and QUEUE_DLQ are declared plainly and DLQ routing is handled
         # explicitly in _on_message above — no x-dead-letter-exchange argument.

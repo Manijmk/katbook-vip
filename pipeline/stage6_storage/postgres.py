@@ -128,12 +128,17 @@ class PostgresWriter:
         if self._kaggle:
             cur = self._db.execute("""
                 SELECT segment_index, start_time, end_time,
-                       json_extract(tag, '$.subject')      AS subject,
-                       json_extract(tag, '$.topic')        AS topic,
-                       json_extract(tag, '$.difficulty')   AS difficulty,
-                       json_extract(tag, '$.summary')      AS summary,
-                       json_extract(tag, '$.content_type') AS content_type,
-                       json_extract(tag, '$.tags')         AS tags,
+                       json_extract(tag, '$.subject')             AS subject,
+                       json_extract(tag, '$.topic')                AS topic,
+                       json_extract(tag, '$.subtopics')            AS subtopics,
+                       json_extract(tag, '$.difficulty')           AS difficulty,
+                       json_extract(tag, '$.grade_level')          AS grade_level,
+                       json_extract(tag, '$.summary')               AS summary,
+                       json_extract(tag, '$.content_type')          AS content_type,
+                       json_extract(tag, '$.speaker_role')          AS speaker_role,
+                       json_extract(tag, '$.language')              AS language,
+                       json_extract(tag, '$.has_visual_content')    AS has_visual_content,
+                       json_extract(tag, '$.tags')                 AS tags,
                        confidence
                 FROM video_segments
                 WHERE video_id = ? AND pending_review = 0
@@ -142,22 +147,68 @@ class PostgresWriter:
             cols = [d[0] for d in cur.description]
             rows = [dict(zip(cols, row)) for row in cur.fetchall()]
             for r in rows:
-                r["tags"] = json.loads(r["tags"]) if r["tags"] else []
+                r["tags"]      = json.loads(r["tags"]) if r["tags"] else []
+                r["subtopics"] = json.loads(r["subtopics"]) if r["subtopics"] else []
+                r["has_visual_content"] = bool(r["has_visual_content"])
             return rows
         else:
             with self._db.cursor() as cur:
                 cur.execute("""
                     SELECT segment_index, start_time, end_time,
-                           tag->>'subject'      AS subject,
-                           tag->>'topic'        AS topic,
-                           tag->>'difficulty'   AS difficulty,
-                           tag->>'summary'      AS summary,
-                           tag->>'content_type' AS content_type,
-                           tag->'tags'          AS tags,
+                           tag->>'subject'             AS subject,
+                           tag->>'topic'                AS topic,
+                           tag->'subtopics'              AS subtopics,
+                           tag->>'difficulty'            AS difficulty,
+                           tag->>'grade_level'           AS grade_level,
+                           tag->>'summary'                AS summary,
+                           tag->>'content_type'            AS content_type,
+                           tag->>'speaker_role'            AS speaker_role,
+                           tag->>'language'                AS language,
+                           tag->'has_visual_content'       AS has_visual_content,
+                           tag->'tags'                    AS tags,
                            confidence
                     FROM video_segments
                     WHERE video_id = %s AND pending_review = FALSE
                     ORDER BY segment_index
                 """, (video_id,))
+                cols = [d[0] for d in cur.description]
+                rows = [dict(zip(cols, row)) for row in cur.fetchall()]
+                for r in rows:
+                    r["tags"]      = r["tags"] or []
+                    r["subtopics"] = r["subtopics"] or []
+                return rows
+
+    def get_taxonomy_tree(self) -> list:
+        """One row per (subject, topic, video_id) across ALL videos, for the
+        Taxonomy tab's library-wide tree — grouped further into subject ->
+        topic -> videos in api/main.py (titles aren't stored here, only in
+        JobState, so the API layer enriches with those separately)."""
+        if self._kaggle:
+            cur = self._db.execute("""
+                SELECT json_extract(tag, '$.subject') AS subject,
+                       json_extract(tag, '$.topic')    AS topic,
+                       video_id,
+                       COUNT(*)   AS segment_count,
+                       AVG(confidence) AS avg_confidence
+                FROM video_segments
+                WHERE pending_review = 0
+                GROUP BY subject, topic, video_id
+                ORDER BY subject, topic, video_id
+            """)
+            cols = [d[0] for d in cur.description]
+            return [dict(zip(cols, row)) for row in cur.fetchall()]
+        else:
+            with self._db.cursor() as cur:
+                cur.execute("""
+                    SELECT tag->>'subject' AS subject,
+                           tag->>'topic'   AS topic,
+                           video_id,
+                           COUNT(*)   AS segment_count,
+                           AVG(confidence) AS avg_confidence
+                    FROM video_segments
+                    WHERE pending_review = FALSE
+                    GROUP BY subject, topic, video_id
+                    ORDER BY subject, topic, video_id
+                """)
                 cols = [d[0] for d in cur.description]
                 return [dict(zip(cols, row)) for row in cur.fetchall()]

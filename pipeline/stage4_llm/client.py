@@ -12,6 +12,12 @@ class LLMFuser:
     def __init__(self, taxonomy: dict, glossary: list):
         self.client   = OpenAI(base_url=config.LLM_BASE_URL, api_key=config.LLM_API_KEY)
         self.taxonomy = taxonomy
+        # Precomputed once — the prompt only ever needs subject NAMES (the model
+        # picks/derives its own topic freely), never the full chapters/topics
+        # tree. Passing the whole taxonomy dict into the template on every call
+        # was bloating every single LLM request (first pass AND refinement) with
+        # tens of KB of JSON that was never actually used by the model.
+        self.subject_names = [s["name"] for s in taxonomy.get("subjects", [])]
         self.glossary = glossary
         prompt_dir    = os.path.join(os.path.dirname(__file__), "prompts")
         env           = Environment(loader=FileSystemLoader(prompt_dir))
@@ -33,7 +39,7 @@ class LLMFuser:
     # ── First pass ─────────────────────────────────────────────────────────
     def _call(self, transcript_text: str, nlp: dict, frames: list) -> VideoSegmentTag:
         prompt = self.template.render(
-            taxonomy           = self.taxonomy,
+            subjects           = self.subject_names,
             glossary           = self.glossary[:100],
             transcript         = transcript_text[:3000],
             ocr_text           = " | ".join(t for f in frames for t in f.get("ocr_text", []))[:800],
@@ -48,7 +54,7 @@ class LLMFuser:
     # ── Refinement pass ────────────────────────────────────────────────────
     def _refinement_pass(self, draft: VideoSegmentTag, transcript_text: str,
                          nlp: dict, frames: list) -> VideoSegmentTag:
-        subjects = [s["name"] for s in self.taxonomy.get("subjects", [])]
+        subjects = self.subject_names
         chapters = {
             s["name"]: [c["name"] for c in s.get("chapters", [])]
             for s in self.taxonomy.get("subjects", [])

@@ -2,9 +2,18 @@ python-dotenv==1.0.1
 pydantic==2.7.1
 jinja2==3.1.4
 loguru==0.7.2
-openai==1.30.0
+openai  # 1.30.0 crashes on startup against current httpx: TypeError: Client.__init__()
+        # got an unexpected keyword argument 'proxies' (httpx dropped that kwarg;
+        # older openai still passes it). Fixed by `pip install -U openai` during local
+        # setup (exact minimum working version not verified — left unpinned rather
+        # than guessing a number; pin it once confirmed). See docs/LOCAL_SETUP.md.
 ffmpeg-python==0.2.0
 fastapi==0.111.0
 uvicorn==0.30.0
 prometheus-client==0.20.0
-yt-dlp==2024.5.27
+yt-dlp  # Pinned to 2024.5.27 broke YouTube URL ingestion (yt_dlp.utils.DownloadError:
+        # "Requested format is not available") once YouTube's site/player moved on —
+        # yt-dlp ships near-weekly releases specifically to keep up with that, so an
+        # old pin silently starts failing extraction with age. Left unpinned rather
+        # than re-pinning a number that'll just go stale again; run `pip install -U
+        # yt-dlp` whenever URL ingestion starts throwing extractor/format errors.

@@ -107,6 +107,26 @@ _frontend = Path(__file__).parent.parent / "frontend"
 if _frontend.exists():
     app.mount("/ui", StaticFiles(directory=str(_frontend), html=True), name="frontend")
 
+
+@app.on_event("startup")
+async def _warm_kaggle_worker():
+    """VIPWorker() loads all 6 GPU stages (Whisper/diarizer/SigLIP/YOLO/
+    PaddleOCR/captioner) and used to only happen lazily on whichever request
+    first called _job_state()/_get_kaggle_worker() — in practice that's
+    GET /api/v1/videos, which the frontend fires on every page load. That
+    blocked the single-threaded event loop for the whole load (often
+    minutes), so even /health timed out and the UI showed "offline" — and if
+    the load itself threw (missing model file, failed download, ...), the
+    singleton never got set, so every later request (including uploads)
+    re-triggered and re-failed the same construction. Load it here instead,
+    at server boot: failures now surface immediately in this process's own
+    startup logs instead of as a delayed, opaque 500 in the browser."""
+    if config.IS_KAGGLE:
+        print("[API] Kaggle: warming VIPWorker() at startup (loads all GPU stages) ...")
+        _get_kaggle_worker()
+        print("[API] Kaggle: VIPWorker() ready — server will now accept requests")
+
+
 QUEUE_IN  = "katbook.vip.ingest"
 QUEUE_DLQ = "katbook.vip.dlq"
 UPLOAD_DIR = Path(config.WORK_DIR) / "uploads"
@@ -181,6 +201,76 @@ async def list_videos(limit: int = 50):
     return {"videos": _job_state().list_recent(limit=limit)}
 
 
+# ── Remove a video from the queue ──────────────────────────────────────────────
+@app.delete("/api/v1/videos/{video_id}")
+async def delete_video(video_id: str):
+    """Removes the job-state entry (so it drops out of the upload queue and the
+    taxonomy/chat video pickers) and, if the source file was a direct upload
+    living under UPLOAD_DIR, deletes it too. Does NOT touch anything already
+    written to Postgres/Qdrant by a completed run — a 'done' video removed here
+    still shows up in the taxonomy library/search, since that indexed data is
+    still valid and worth keeping; this endpoint only clears queue bookkeeping."""
+    data = _job_state().get(video_id)
+    if not data:
+        raise HTTPException(404, "Job not found")
+
+    local_path = data.get("local_path")
+    if local_path:
+        try:
+            resolved = Path(local_path).resolve()
+            if resolved.is_relative_to(UPLOAD_DIR.resolve()) and resolved.exists():
+                resolved.unlink()
+        except OSError:
+            pass
+
+    _job_state().delete(video_id)
+    return {"video_id": video_id, "deleted": True}
+
+
+# ── Library-wide taxonomy tree (subject -> topic -> videos) ───────────────────
+@app.get("/api/v1/taxonomy")
+async def get_taxonomy_tree():
+    rows = _get_storage_reader().get_taxonomy_tree()
+
+    # video_id -> title, best-effort. Titles only live in JobState (Redis
+    # 7-day TTL / in-memory on Kaggle), NOT in Postgres — a video processed
+    # longer ago than that will still appear in the tree (Postgres has no
+    # expiry), just falling back to its video_id as the label instead of a
+    # human title. This is a known, deliberate limitation, not a bug.
+    titles = {}
+    for r in rows:
+        vid = r["video_id"]
+        if vid not in titles:
+            meta = _job_state().get(vid)
+            titles[vid] = meta.get("title") if meta else None
+
+    tree: dict = {}
+    for r in rows:
+        subject = r["subject"] or "Uncategorized"
+        topic   = r["topic"] or "Uncategorized"
+        vid     = r["video_id"]
+        tree.setdefault(subject, {})
+        tree[subject].setdefault(topic, [])
+        tree[subject][topic].append({
+            "video_id":       vid,
+            "title":          titles.get(vid) or vid,
+            "segment_count":  r["segment_count"],
+            "avg_confidence": round(float(r["avg_confidence"]), 2),
+        })
+
+    return {
+        "subjects": [
+            {"subject": subject,
+             "video_count": len({v["video_id"] for vids in topic_map.values() for v in vids}),
+             "topics": [
+                 {"topic": topic, "videos": videos}
+                 for topic, videos in sorted(topic_map.items())
+             ]}
+            for subject, topic_map in sorted(tree.items())
+        ]
+    }
+
+
 # ── Original video file (playback) ────────────────────────────────────────────
 @app.get("/api/v1/videos/{video_id}/file")
 async def get_video_file(video_id: str):
@@ -214,9 +304,14 @@ async def get_timeline(video_id: str):
              "start_time":   r["start_time"],
              "end_time":     r["end_time"],
              "display":      fmt(r["start_time"], r["end_time"]),
-             "taxonomy":     {"subject":    r["subject"],
-                              "topic":      r["topic"],
-                              "difficulty": r["difficulty"]},
+             "taxonomy":     {"subject":            r["subject"],
+                              "topic":               r["topic"],
+                              "subtopics":           r["subtopics"],
+                              "difficulty":          r["difficulty"],
+                              "grade_level":         r["grade_level"],
+                              "speaker_role":        r["speaker_role"],
+                              "language":            r["language"],
+                              "has_visual_content":  r["has_visual_content"]},
              "summary":      r["summary"],
              "content_type": r["content_type"],
              "tags":         r["tags"] or [],
@@ -232,8 +327,15 @@ async def get_similar(video_id: str, segment_index: int, limit: int = 5):
     import uuid as _uuid
     client   = _get_qdrant()  # was its own QdrantClient(url=...) — broke on Kaggle's local file mode
     point_id = str(_uuid.uuid5(_uuid.NAMESPACE_DNS, f"{video_id}_{segment_index}"))
-    results  = client.recommend(collection_name="katbook_segments",
-                                positive=[point_id], limit=limit + 1)
+    try:
+        results = client.recommend(collection_name="katbook_segments",
+                                   positive=[point_id], limit=limit + 1)
+    except Exception:
+        # Most common cause: this segment was never indexed into Qdrant because
+        # its confidence was below the pending_review threshold (see
+        # StorageWriter.write) — there's no "similar" to find for it.
+        raise HTTPException(404, "This segment isn't indexed (low confidence / pending "
+                                  "review segments aren't searchable) — no similar segments available.")
     return {"similar": [
         {"video_id":      r.payload["video_id"],
          "segment_index": r.payload["segment_index"],
@@ -328,13 +430,18 @@ async def semantic_search(body: SearchRequest):
     if body.subject:
         flt = Filter(must=[FieldCondition(key="subject", match=MatchValue(value=body.subject))])
 
-    hits = client.search(
-        collection_name="katbook_segments",
-        query_vector=vector,
-        limit=body.limit,
-        query_filter=flt,
-        with_payload=True,
-    )
+    try:
+        hits = client.search(
+            collection_name="katbook_segments",
+            query_vector=vector,
+            limit=body.limit,
+            query_filter=flt,
+            with_payload=True,
+        )
+    except Exception:
+        import traceback; traceback.print_exc()
+        raise HTTPException(502, "Vector search failed — is Qdrant reachable and does the "
+                                  "katbook_segments collection exist? See server logs.")
 
     return {"query": body.query, "results": [
         {
@@ -364,22 +471,31 @@ class ChatRequest(BaseModel):
 async def chat_with_video(body: ChatRequest):
     from qdrant_client.models import Filter, FieldCondition, MatchValue
     from openai import OpenAI
+    import traceback
 
     embedder = _get_embedder()
     client   = _get_qdrant()
     vector   = embedder.encode(body.question).tolist()
 
-    flt  = Filter(must=[FieldCondition(key="video_id", match=MatchValue(value=body.video_id))])
-    hits = client.search(
-        collection_name="katbook_segments",
-        query_vector=vector,
-        limit=body.top_k,
-        query_filter=flt,
-        with_payload=True,
-    )
+    flt = Filter(must=[FieldCondition(key="video_id", match=MatchValue(value=body.video_id))])
+    try:
+        hits = client.search(
+            collection_name="katbook_segments",
+            query_vector=vector,
+            limit=body.top_k,
+            query_filter=flt,
+            with_payload=True,
+        )
+    except Exception:
+        traceback.print_exc()
+        raise HTTPException(502, "Vector search failed — is Qdrant reachable and does the "
+                                  "katbook_segments collection exist? See server logs.")
 
     if not hits:
-        return {"answer": "I couldn't find relevant content for that question in this video.", "source_timestamp": None}
+        return {"answer": "I couldn't find relevant content for that question in this video. "
+                           "This video may still be processing, or none of its segments passed "
+                           "the confidence threshold to be indexed for search.",
+                "source_timestamp": None}
 
     best_ts = hits[0].payload.get("start_time") if hits else None
     context = "\n".join(
@@ -396,11 +512,21 @@ async def chat_with_video(body: ChatRequest):
         f"Question: {body.question}\n\nAnswer:"
     )
 
-    llm  = OpenAI(base_url=config.LLM_BASE_URL, api_key=config.LLM_API_KEY)
-    resp = llm.chat.completions.create(
-        model=config.LLM_MODEL,
-        messages=[{"role": "user", "content": prompt}],
-        max_tokens=300,
-        temperature=0.3,
-    )
-    return {"answer": resp.choices[0].message.content.strip(), "source_timestamp": best_ts}
+    try:
+        llm  = OpenAI(base_url=config.LLM_BASE_URL, api_key=config.LLM_API_KEY)
+        resp = llm.chat.completions.create(
+            model=config.LLM_MODEL,
+            messages=[{"role": "user", "content": prompt}],
+            max_tokens=300,
+            temperature=0.3,
+        )
+        answer = resp.choices[0].message.content
+    except Exception:
+        traceback.print_exc()
+        raise HTTPException(502, f"LLM call failed (model={config.LLM_MODEL} "
+                                  f"base_url={config.LLM_BASE_URL}) — is it running and is that "
+                                  f"model pulled? See server logs for the full error.")
+
+    if not answer:
+        raise HTTPException(502, "LLM returned an empty response.")
+    return {"answer": answer.strip(), "source_timestamp": best_ts}

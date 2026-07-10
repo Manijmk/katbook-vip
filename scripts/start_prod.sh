@@ -11,6 +11,10 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
+# See start_dev.sh for why this matters — without it, log lines sit in an
+# in-memory buffer instead of reaching the .log files in real time.
+export PYTHONUNBUFFERED=1
+
 ENV_FILE="${ENV_FILE:-.env.prod}"
 if [ ! -f "$ENV_FILE" ]; then
   echo "Missing $ENV_FILE — copy .env.example to $ENV_FILE and fill in real values first." >&2
@@ -23,7 +27,7 @@ mkdir -p logs
 echo "== 1/4 infra containers (postgres, rabbitmq, qdrant, elasticsearch, redis) =="
 docker compose -f ops/docker-compose.yml up -d
 for i in $(seq 1 30); do
-  docker exec katbook-pg pg_isready -U katbook >/dev/null 2>&1 && break
+  docker exec kaves-pg pg_isready -U katbook >/dev/null 2>&1 && break
   sleep 2
 done
 

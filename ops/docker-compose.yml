@@ -1,19 +1,20 @@
-version: "3.9"
 services:
 
   rabbitmq:
     image: rabbitmq:3.13-management
-    container_name: katbook-rmq
+    container_name: kaves-rmq
     ports: ["5672:5672", "15672:15672"]
     environment:
       RABBITMQ_DEFAULT_USER: katbook
       RABBITMQ_DEFAULT_PASS: ${RMQ_PASSWORD:-devpassword}
-    volumes: [rmq_data:/var/lib/rabbitmq]
+    volumes:
+      - rmq_data:/var/lib/rabbitmq
+      - ./rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
     restart: unless-stopped
 
   postgres:
     image: postgres:16
-    container_name: katbook-pg
+    container_name: kaves-pg
     ports: ["5432:5432"]
     environment:
       POSTGRES_DB: katbook_vip
@@ -26,14 +27,14 @@ services:
 
   qdrant:
     image: qdrant/qdrant:v1.9.0
-    container_name: katbook-qdrant
+    container_name: kaves-qdrant
     ports: ["6333:6333"]
     volumes: [qdrant_data:/qdrant/storage]
     restart: unless-stopped
 
   elasticsearch:
     image: elasticsearch:8.13.0
-    container_name: katbook-es
+    container_name: kaves-es
     environment:
       - discovery.type=single-node
       - xpack.security.enabled=false
@@ -44,7 +45,7 @@ services:
 
   redis:
     image: redis:7-alpine
-    container_name: katbook-redis
+    container_name: kaves-redis
     ports: ["6379:6379"]
     command: redis-server --save 60 1 --appendonly yes
     volumes: [redis_data:/data]

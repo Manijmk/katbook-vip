@@ -1,0 +1,159 @@
+====================================================================
+KAVES / KatBook VIP — HOW TO START THIS PROJECT (LOCAL, CPU-ONLY)
+====================================================================
+
+This covers running on your own machine via WSL2/Ubuntu, no GPU needed.
+Full details + troubleshooting: docs/LOCAL_SETUP.md
+Deploying to the GPU/cloud server instead: docs/DEPLOYMENT.md
+
+
+--------------------------------------------------------------------
+PART A — ONE-TIME SETUP (only needed the very first time)
+--------------------------------------------------------------------
+
+1. Install prerequisites:
+   - Docker Desktop, with WSL2 integration turned on
+     (Settings -> Resources -> WSL Integration -> enable your Ubuntu distro)
+   - zstd:              sudo apt install -y zstd
+   - Ollama:            curl -fsSL https://ollama.com/install.sh | sh
+   - pyenv (this project needs Python 3.11.13 specifically):
+       sudo apt update
+       sudo apt install -y build-essential libssl-dev zlib1g-dev libbz2-dev \
+         libreadline-dev libsqlite3-dev libffi-dev liblzma-dev
+       curl https://pyenv.run | bash
+       echo 'export PYENV_ROOT="$HOME/.pyenv"' >> ~/.bashrc
+       echo 'export PATH="$PYENV_ROOT/bin:$PATH"' >> ~/.bashrc
+       echo 'eval "$(pyenv init -)"' >> ~/.bashrc
+       exec $SHELL
+       pyenv install 3.11.13
+
+   If your machine has 16GB RAM or less, also raise WSL2's memory limit.
+   On Windows, create/edit C:\Users\<you>\.wslconfig :
+       [wsl2]
+       memory=12GB
+       swap=4GB
+   Then from Windows PowerShell: wsl --shutdown
+   Reopen your Ubuntu terminal afterward.
+
+2. Enter the project and set up Python:
+       cd /home/<you>/katbook-vip
+       python --version              (should already say 3.11.13, via pyenv)
+       python -m venv .venv
+       source .venv/bin/activate
+       which python                  (must point inside .venv)
+       python --version              (must say 3.11.13)
+
+3. Install dependencies (one file at a time — do NOT combine, a failure
+   partway through silently skips the rest):
+       pip install --upgrade pip
+       pip install torch torchvision
+       pip install -r requirements/dev-base.txt
+       pip install -r requirements/dev-audio.txt
+       pip install -r requirements/dev-visual.txt
+       pip install -r requirements/dev-storage.txt
+       pip install -r requirements/dev-nlp.txt
+
+   Install the spaCy model directly (its own downloader can fail here):
+       pip install https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.7.1/en_core_web_sm-3.7.1-py3-none-any.whl
+
+   Install ffmpeg (system binary, not just the Python wrapper):
+       sudo apt install -y ffmpeg
+
+   Download the YOLOv10 weights (not auto-downloaded by the library):
+       curl -L -o yolov10n.pt https://github.com/THU-MIG/yolov10/releases/download/v1.1/yolov10n.pt
+
+4. Set up the environment file:
+       cp .env.dev .env
+
+5. Pull the local LLM model:
+       ollama pull qwen2.5:3b
+
+
+--------------------------------------------------------------------
+PART B — STARTING THE PROJECT (every time, including first time)
+--------------------------------------------------------------------
+
+FAST PATH — one command:
+
+       cd /home/<you>/katbook-vip
+       ./scripts/start_dev.sh
+
+   This brings up, in order, each one waited-on before starting the next:
+       1. Infra containers (Postgres, RabbitMQ, Qdrant, Elasticsearch, Redis)
+       2. Ollama (pulls the model automatically if missing)
+       3. The orchestrator worker (processes videos)
+       4. The API server (port 8000)
+
+   Make sure Docker Desktop is already running first.
+
+   When it finishes, open:
+       http://localhost:8000/ui/
+
+   To stop everything:
+       ./scripts/stop_dev.sh
+       (add --all to also stop the Docker infra containers)
+
+
+MANUAL PATH — if you want to watch each piece in its own terminal:
+
+   Terminal 1 (infra):
+       cd /home/<you>/katbook-vip
+       docker compose -f ops/docker-compose.yml up -d
+       docker ps
+       (expect 5 containers Up: kaves-pg, kaves-rmq, kaves-qdrant,
+        kaves-es, kaves-redis)
+
+   Terminal 2 (worker):
+       cd /home/<you>/katbook-vip
+       source .venv/bin/activate
+       python -m orchestrator.worker
+       (wait for: "[Worker] waiting for jobs on katbook.vip.ingest ...")
+
+   Terminal 3 (API):
+       cd /home/<you>/katbook-vip
+       source .venv/bin/activate
+       python -m uvicorn api.main:app --host 0.0.0.0 --port 8000 --reload
+
+
+--------------------------------------------------------------------
+PART C — VERIFY IT'S ACTUALLY WORKING
+--------------------------------------------------------------------
+
+       curl http://localhost:8000/health
+       curl http://localhost:8000/ready
+
+   /ready should show every check as true:
+       postgres, qdrant, redis, rabbitmq
+
+   If any of them says false, do NOT try uploading yet — check that
+   container's logs first, e.g.:
+       docker logs kaves-redis --tail 20
+
+   Then open the UI and hard-refresh once (Ctrl+Shift+R):
+       http://localhost:8000/ui/
+
+   The health dot in the top bar should be green.
+
+
+--------------------------------------------------------------------
+PART D — QUICK TROUBLESHOOTING
+--------------------------------------------------------------------
+
+   Full table of every issue we've hit and its fix is in
+   docs/LOCAL_SETUP.md under "Troubleshooting log". Highlights:
+
+   - Terminals/processes randomly dying:
+       check for memory pressure ->  dmesg | grep -i "killed process"
+       (fix: raise .wslconfig memory/swap, see Part A step 1)
+
+   - RabbitMQ connection errors but the container looks healthy:
+       it's usually the memory-pressure issue above, not RabbitMQ itself.
+
+   - "Internal Server Error" on chat/search:
+       check the API terminal for the real traceback (the browser only
+       ever sees a generic message).
+
+   - Docker "container name already in use":
+       this project's containers are named kaves-* specifically to avoid
+       clashing with unrelated old containers — check `docker ps -a` for
+       what's actually using the name.

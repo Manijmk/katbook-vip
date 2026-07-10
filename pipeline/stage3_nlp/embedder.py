@@ -13,6 +13,20 @@ class SegmentEmbedder:
         self.model = SentenceTransformer("paraphrase-multilingual-MiniLM-L12-v2")
         print("[Embedder] paraphrase-multilingual-MiniLM-L12-v2 ready")
 
+    def embed(self, text: str) -> list:
+        """Embed a single string of text directly — used to embed each FINAL
+        segment's own transcript at storage time. NOT interchangeable with
+        embed_windows() below: those windows are fixed ~30s chunks used only
+        to feed TemporalSegmenter's boundary detection, and end up a different
+        count/alignment than the segments TemporalSegmenter actually produces
+        (which merge/split those windows). Indexing into embed_windows()'s
+        output by final-segment position was silently storing the wrong
+        segment's embedding in Qdrant for any video where segmentation didn't
+        exactly preserve window boundaries — i.e. almost all of them."""
+        if not text or not text.strip():
+            return [0.0] * 384
+        return self.model.encode([text], normalize_embeddings=True)[0].tolist()
+
     def embed_windows(self, transcript: list, ocr_by_time: dict = None) -> list:
         if not transcript:
             return []

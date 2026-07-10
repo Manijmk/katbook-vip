@@ -63,14 +63,47 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.environ.setdefault("KATBOOK_ENV", "kaggle")
 
+
+def _detect_gpu_count() -> int:
+    """Count GPUs via nvidia-smi, NOT torch — torch.cuda.* would initialize a
+    CUDA context in this process before we get a chance to set
+    CUDA_VISIBLE_DEVICES below, which makes the env var a no-op for the rest
+    of this process's life."""
+    try:
+        out = subprocess.check_output(["nvidia-smi", "-L"], stderr=subprocess.DEVNULL)
+        return len(out.decode().strip().splitlines())
+    except Exception:
+        return 0
+
+
+_NGPU = _detect_gpu_count()
+if _NGPU >= 2:
+    # Kaggle's "GPU T4 x2" gives two separate 16GB pools. Split them: this
+    # process (the CV/NLP pipeline, loaded lazily via VIPWorker below) gets
+    # GPU 1; start_llm_server() pins vLLM to GPU 0. Must happen before torch
+    # is imported anywhere in this process — see _detect_gpu_count docstring.
+    os.environ["CUDA_VISIBLE_DEVICES"] = "1"
+    print(f"[kaggle_runner] {_NGPU} GPUs detected — pipeline pinned to GPU 1, vLLM will use GPU 0")
+elif _NGPU == 1:
+    print("[kaggle_runner] 1 GPU detected (e.g. Kaggle P100) — vLLM and the "
+          "pipeline will share it; start_llm_server() defaults to a lower "
+          "--gpu-memory-utilization to leave room for the CV/NLP stages")
+
 _VLLM_MODEL = "Qwen/Qwen2.5-7B-Instruct-AWQ"
 _VLLM_PORT  = 8001
 _vllm_proc  = None
 
 
 def start_llm_server(model: str = _VLLM_MODEL, port: int = _VLLM_PORT,
-                     timeout: int = 180) -> None:
-    """Start a local vLLM OpenAI-compatible server. Blocks until ready."""
+                     timeout: int = 180, gpu_memory_utilization: float = None) -> None:
+    """Start a local vLLM OpenAI-compatible server. Blocks until ready.
+
+    On a single small GPU (16GB-class: T4, P100), vLLM and the rest of the
+    pipeline share the card, so this defaults to a much lower memory
+    fraction than a dedicated-GPU deployment would use. Override with
+    gpu_memory_utilization= if you still hit OOMs or want more headroom for
+    a longer max-model-len.
+    """
     global _vllm_proc
 
     health_url = f"http://localhost:{port}/health"
@@ -82,14 +115,22 @@ def start_llm_server(model: str = _VLLM_MODEL, port: int = _VLLM_PORT,
     except Exception:
         pass
 
-    print(f"[vLLM] starting {model} on port {port} ...")
+    env = os.environ.copy()
+    if _NGPU >= 2:
+        env["CUDA_VISIBLE_DEVICES"] = "0"  # vLLM's own GPU, separate from the pipeline's GPU 1
+        mem_util = gpu_memory_utilization or 0.85
+    else:
+        mem_util = gpu_memory_utilization or 0.40  # sharing one small GPU with the CV/NLP pipeline
+
+    print(f"[vLLM] starting {model} on port {port} (gpu-memory-utilization={mem_util}) ...")
     _vllm_proc = subprocess.Popen(
         [sys.executable, "-m", "vllm.entrypoints.openai.api_server",
          "--model", model,
          "--quantization", "awq",
          "--max-model-len", "4096",
-         "--gpu-memory-utilization", "0.85",
+         "--gpu-memory-utilization", str(mem_util),
          "--port", str(port)],
+        env=env,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
     )
