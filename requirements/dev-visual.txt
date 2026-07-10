@@ -7,7 +7,7 @@ ultralytics  # 8.2.0 predates native YOLOv10 checkpoint support — loading yolo
              # number; pin it once confirmed). See docs/LOCAL_SETUP.md.
 paddlepaddle==2.6.2
 paddleocr==2.7.3
-Pillow==10.3.0
-torch==2.3.0
+Pillow==12.2.0
+torch==2.12.1
 torchvision==0.18.0
 opencv-python==4.6.0.66
